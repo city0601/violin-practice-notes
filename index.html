@@ -347,7 +347,7 @@
   <script>
     const STORAGE_KEY = 'violin_practice_lessons_v2';
     const API_STORAGE_KEY = 'violin_gemini_api_key';
-    const GEMINI_MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.7-flash'];
+    const GEMINI_MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 
     let state = {
       currentLessonId: 'lesson_demo',
@@ -690,9 +690,13 @@
       document.getElementById('aiProgressBar').style.width = `${pct}%`;
     }
 
-    async function callGeminiWithFallback(apiKey, payload) {
+    async function callGeminiWithFallback(apiKey, payload, onSwitchModel = null) {
       let lastError = null;
-      for (const model of GEMINI_MODELS) {
+      for (let i = 0; i < GEMINI_MODELS.length; i++) {
+        const model = GEMINI_MODELS[i];
+        if (i > 0 && typeof onSwitchModel === 'function') {
+          onSwitchModel(model);
+        }
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -702,8 +706,12 @@
           return await res.json();
         }
         const errData = await res.json().catch(() => ({}));
-        lastError = new Error(errData.error?.message || `模型 ${model} 呼叫失敗 (${res.status})`);
-        if (res.status !== 404) {
+        const errMsg = errData.error?.message || `模型 ${model} 呼叫失敗 (${res.status})`;
+        lastError = new Error(errMsg);
+        const isTransientOrFallbackable =
+          [404, 429, 500, 502, 503, 504].includes(res.status) ||
+          /high demand|overloaded|unavailable|quota|rate limit/i.test(errMsg);
+        if (!isTransientOrFallbackable) {
           throw lastError;
         }
       }
@@ -804,18 +812,24 @@
   ]
 }`;
 
-        const genData = await callGeminiWithFallback(apiKey, {
-          contents: [{
-            parts: [
-              { fileData: { mimeType: uploadedFile.mimeType, fileUri: uploadedFile.uri } },
-              { text: promptText }
-            ]
-          }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.2
+        const genData = await callGeminiWithFallback(
+          apiKey,
+          {
+            contents: [{
+              parts: [
+                { fileData: { mimeType: uploadedFile.mimeType, fileUri: uploadedFile.uri } },
+                { text: promptText }
+              ]
+            }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              temperature: 0.2
+            }
+          },
+          (nextModel) => {
+            setAiProgress(true, `步驟 2/3：主力模型尖峰忙碌，自動切換至 ${nextModel} 繼續分析...`, 75);
           }
-        });
+        );
 
         setAiProgress(true, '步驟 3/3：正在產生問題剪輯卡與紅字練琴表...', 92);
         const rawText = genData.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
