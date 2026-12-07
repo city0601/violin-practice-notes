@@ -98,7 +98,10 @@
       <div class="flex items-center gap-2 min-w-0">
         <span class="text-xl">🎻</span>
         <div class="min-w-0">
-          <h1 class="serif-title text-base font-bold tracking-tight text-[#1E242B] truncate">練琴筆記</h1>
+          <div class="flex items-center gap-1.5">
+            <h1 class="serif-title text-base font-bold tracking-tight text-[#1E242B] truncate">練琴筆記</h1>
+            <span id="headerVersionBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#E6E0D6]/70 text-[#5C6672] shrink-0">v2.3</span>
+          </div>
           <div class="flex items-center gap-1.5">
             <select id="lessonSelect" onchange="switchLesson(this.value)" class="text-xs font-medium text-[#8B2635] bg-transparent border-none p-0 pr-4 focus:outline-none truncate max-w-[175px]"></select>
             <button onclick="createNewLesson()" class="text-[11px] px-1.5 py-0.5 rounded bg-[#F7ECEE] text-[#8B2635] font-semibold">+ 新堂課</button>
@@ -242,7 +245,10 @@
       </div>
 
       <div class="card-paper p-4 space-y-2">
-        <h3 class="text-xs font-bold text-[#1E242B]">📱 iPhone / iPad 桌面安裝與使用小提醒</h3>
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold text-[#1E242B]">📱 iPhone / iPad 桌面安裝與使用小提醒</h3>
+          <span id="fullVersionLabel" class="text-[11px] font-mono font-semibold text-[#8B2635] bg-[#F7ECEE] px-2 py-0.5 rounded-full">v2.3 (2026.12.07-2)</span>
+        </div>
         <ul class="text-xs text-[#5C6672] space-y-1.5 list-disc pl-4">
           <li>用 <strong>Safari</strong> 開啟此網址，點底部中央 <strong>「分享（⬆️）」→「加入主畫面」</strong>，即可顯示專屬小提琴圖示全螢幕使用。</li>
           <li>全家人只需共用一組免費 Gemini API Key，點右上角 <strong>「⚙️ API Key」</strong> 貼上一次即可永久記憶在裝置中。</li>
@@ -347,6 +353,7 @@
   <script>
     const STORAGE_KEY = 'violin_practice_lessons_v2';
     const API_STORAGE_KEY = 'violin_gemini_api_key';
+    const APP_VERSION = 'v2.3 (2026.12.07-2)';
     const GEMINI_MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 
     let state = {
@@ -436,6 +443,10 @@
       } catch (e) {
         console.error('Load state failed', e);
       }
+      const hb = document.getElementById('headerVersionBadge');
+      if (hb) hb.textContent = APP_VERSION.split(' ')[0];
+      const fl = document.getElementById('fullVersionLabel');
+      if (fl) fl.textContent = APP_VERSION;
       updateApiDot();
       renderAll();
     }
