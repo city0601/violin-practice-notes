@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="小提琴筆記" />
+  <meta name="apple-mobile-web-app-title" content="練琴筆記" />
   <meta name="theme-color" content="#FAF8F5" />
-  <title>Tonic 練琴筆記｜小提琴課堂 AI 剪輯與檢核</title>
+  <title>練琴筆記｜小提琴課堂 AI 剪輯與檢核</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
@@ -96,7 +96,7 @@
       <div class="flex items-center gap-2 min-w-0">
         <span class="text-xl">🎻</span>
         <div class="min-w-0">
-          <h1 class="serif-title text-base font-bold tracking-tight text-[#1E242B] truncate">Tonic 練琴筆記</h1>
+          <h1 class="serif-title text-base font-bold tracking-tight text-[#1E242B] truncate">練琴筆記</h1>
           <div class="flex items-center gap-1.5">
             <select id="lessonSelect" onchange="switchLesson(this.value)" class="text-xs font-medium text-[#8B2635] bg-transparent border-none p-0 pr-4 focus:outline-none truncate max-w-[175px]"></select>
             <button onclick="createNewLesson()" class="text-[11px] px-1.5 py-0.5 rounded bg-[#F7ECEE] text-[#8B2635] font-semibold">+ 新堂課</button>
@@ -342,8 +342,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'tonic_violin_lessons_v2';
-    const API_STORAGE_KEY = 'tonic_gemini_api_key';
+    const STORAGE_KEY = 'violin_practice_lessons_v2';
+    const API_STORAGE_KEY = 'violin_gemini_api_key';
 
     let state = {
       currentLessonId: 'lesson_demo',
@@ -751,7 +751,7 @@
         const uploadedFile = await uploadFileToGemini(currentUploadedFile, apiKey);
 
         setAiProgress(true, '步驟 2/3：AI 正在聽辨老師喊停與糾正的時間軸...', 68);
-        const promptText = `你是一位專業的小提琴教學助教（風格類似 Ray Chen 的 Tonic Notes）。請仔細聆聽並觀看這段小提琴上課錄影/錄音，找出老師喊停、糾正學生錯誤、或親自示範正確拉法的關鍵時間段落，自動剪輯出來。
+        const promptText = `你是一位專業的小提琴教學助教。請仔細聆聽並觀看這段小提琴上課錄影/錄音，找出老師喊停、糾正學生錯誤、或親自示範正確拉法的關鍵時間段落，自動剪輯出來。
 請嚴格以 JSON 格式回傳，不要包含 Markdown 標記，結構如下：
 {
   "clips": [
@@ -983,7 +983,7 @@
     }
 
     function exportAllBackup() {
-      downloadJson({ type: 'full_backup', state }, `小提琴練琴完整備份_${new Date().toISOString().slice(0,10)}.json`);
+      downloadJson({ type: 'full_backup', state }, `練琴筆記完整備份_${new Date().toISOString().slice(0,10)}.json`);
     }
 
     function importJsonData(event) {
