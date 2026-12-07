@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="小提琴筆記" />
+  <meta name="theme-color" content="#FAF8F5" />
+  <title>Tonic 練琴筆記｜小提琴課堂 AI 剪輯與檢核</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-paper: #FAF8F5;
+      --ink-main: #1E242B;
+      --ink-muted: #5C6672;
+      --accent-burgundy: #8B2635;
+      --accent-burgundy-light: #F7ECEE;
+      --alert-red: #D32F2F;
+      --border-soft: #E6E0D6;
+    }
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      background-color: var(--bg-paper);
+      color: var(--ink-main);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(76px + env(safe-area-inset-bottom));
+      margin: 0;
+    }
+    .serif-title {
+      font-family: "Georgia", "Noto Serif TC", "Songti TC", serif;
+    }
+    .card-paper {
+      background: #FFFFFF;
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      box-shadow: 0 2px 10px rgba(30, 36, 43, 0.04);
+    }
+    .red-alert-text {
+      color: #D32F2F;
+      font-weight: 700;
+    }
+    .btn-burgundy {
+      background-color: var(--accent-burgundy);
+      color: #FFFFFF;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+    .btn-burgundy:active {
+      transform: scale(0.98);
+      opacity: 0.9;
+    }
+    .tab-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border-soft);
+      padding-bottom: env(safe-area-inset-bottom);
+      z-index: 40;
+    }
+    .day-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid #D5CEC2;
+      color: #6B7280;
+      background: #FAF8F5;
+      transition: all 0.15s ease;
+    }
+    .day-dot.active {
+      background-color: var(--accent-burgundy);
+      border-color: var(--accent-burgundy);
+      color: #FFFFFF;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#E6E0D6] px-4 py-3">
+    <div class="max-w-xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-xl">🎻</span>
+        <div class="min-w-0">
+          <h1 class="serif-title text-base font-bold tracking-tight text-[#1E242B] truncate">Tonic 練琴筆記</h1>
+          <div class="flex items-center gap-1.5">
+            <select id="lessonSelect" onchange="switchLesson(this.value)" class="text-xs font-medium text-[#8B2635] bg-transparent border-none p-0 pr-4 focus:outline-none truncate max-w-[175px]"></select>
+            <button onclick="createNewLesson()" class="text-[11px] px-1.5 py-0.5 rounded bg-[#F7ECEE] text-[#8B2635] font-semibold">+ 新堂課</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="openApiModal()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold border border-[#E6E0D6] bg-white text-[#1E242B] shadow-xs">
+          <span id="apiStatusDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span>⚙️ API Key</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-xl mx-auto px-4 pt-4 space-y-4">
+
+    <!-- TAB 1: 課堂剪輯與播放器 -->
+    <section id="tab-clips" class="space-y-4">
+      <div class="card-paper p-3.5 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-bold text-[#1E242B]">上課錄影 / 錄音播放器</h2>
+            <p id="mediaFileName" class="text-xs text-[#5C6672] truncate max-w-[210px]">尚未匯入本堂課影音（可直接點下方測試範例剪輯）</p>
+          </div>
+          <label class="btn-burgundy px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1 shadow-xs">
+            <span>🎬 匯入錄影</span>
+            <input id="mediaInput" type="file" accept="video/*,audio/*" class="hidden" onchange="handleMediaUpload(event)" />
+          </label>
+        </div>
+
+        <div id="playerWrapper" class="hidden rounded-xl overflow-hidden bg-black relative">
+          <video id="lessonVideo" controls playsinline webkit-playsinline class="w-full max-h-[260px] object-contain mx-auto"></video>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#F0ECE4]">
+          <div class="flex items-center gap-1.5">
+            <button id="loopToggleBtn" onclick="toggleLoopMode()" class="px-2.5 py-1 rounded-lg text-xs font-semibold border border-[#8B2635] bg-[#F7ECEE] text-[#8B2635]">
+              🔁 片段循環：開啟
+            </button>
+            <button id="speedToggleBtn" onclick="togglePlaybackSpeed()" class="px-2.5 py-1 rounded-lg text-xs font-semibold border border-[#E6E0D6] bg-[#FAF8F5] text-[#1E242B]">
+              🐢 1.0x 原速
+            </button>
+          </div>
+          <div class="flex items-center gap-1 text-xs">
+            <button onclick="markManualPoint('in')" class="px-2 py-1 rounded bg-[#FAF8F5] border border-[#E6E0D6] font-medium">📍 設起點</button>
+            <button onclick="markManualPoint('out')" class="px-2 py-1 rounded bg-[#FAF8F5] border border-[#E6E0D6] font-medium">🏁 設終點</button>
+            <button onclick="addManualClipFromPoints()" class="px-2 py-1 rounded bg-[#1E242B] text-white font-medium">✂️ 剪輯</button>
+          </div>
+        </div>
+
+        <div class="pt-1">
+          <button id="aiAnalyzeBtn" onclick="runAiVideoAnalysis()" class="w-full py-2.5 px-4 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-[#8B2635] to-[#A83244] shadow-sm flex items-center justify-center gap-2">
+            <span>✨ AI 自動分析老師講評並剪輯問題段落</span>
+          </button>
+          <div id="aiProgressBox" class="hidden mt-2.5 p-3 rounded-xl bg-[#F7ECEE] border border-[#E5C6CB] text-xs text-[#8B2635] space-y-1.5">
+            <div class="flex items-center justify-between font-bold">
+              <span id="aiProgressText">正在上傳影音至 Gemini AI 聽辨老師講評...</span>
+              <span id="aiProgressPct">...</span>
+            </div>
+            <div class="w-full bg-white/70 rounded-full h-1.5 overflow-hidden">
+              <div id="aiProgressBar" class="bg-[#8B2635] h-1.5 rounded-full transition-all duration-300" style="width: 30%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+          <h3 class="serif-title text-base font-bold text-[#1E242B]">✂️ 問題段落自動剪輯 (<span id="clipCount">0</span>)</h3>
+          <button onclick="openAddClipModal()" class="text-xs font-semibold text-[#8B2635]">+ 手動新增片段</button>
+        </div>
+
+        <div id="clipsContainer" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 紅字課堂筆記 -->
+    <section id="tab-notes" class="hidden space-y-4">
+      <div class="card-paper p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="serif-title text-base font-bold text-[#1E242B]">老師課堂重點整理</h2>
+            <p class="text-xs text-[#5C6672]">易錯與老師反覆糾正處已自動標為<span class="red-alert-text">紅字粗體</span></p>
+          </div>
+          <button onclick="openPasteNoteModal()" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#F7ECEE] text-[#8B2635]">
+            📋 貼上文字轉紅字
+          </button>
+        </div>
+
+        <div id="notesContainer" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 每週練琴檢核表 -->
+    <section id="tab-checklist" class="hidden space-y-4">
+      <div class="card-paper p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="serif-title text-base font-bold text-[#1E242B]">每週回家練琴檢核表</h2>
+            <p class="text-xs text-[#5C6672]">點擊「一～日」圓點打卡，記錄每日練習次數</p>
+          </div>
+          <button onclick="resetWeekDots()" class="text-xs px-2.5 py-1 rounded-lg border border-[#E6E0D6] text-[#5C6672] bg-[#FAF8F5]">
+            🔄 重置本週圓點
+          </button>
+        </div>
+
+        <div class="flex gap-2">
+          <input id="newTaskInput" type="text" placeholder="新增練琴項目（用 **文字** 可標紅字）..." class="flex-1 text-xs px-3 py-2 rounded-xl border border-[#E6E0D6] bg-[#FAF8F5] focus:outline-none focus:border-[#8B2635]" />
+          <button onclick="addChecklistItem()" class="btn-burgundy px-3.5 py-2 rounded-xl text-xs font-bold shrink-0">新增</button>
+        </div>
+
+        <div id="checklistContainer" class="space-y-3 pt-1"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: 家庭交接與備份 -->
+    <section id="tab-sync" class="hidden space-y-4">
+      <div class="card-paper p-4 space-y-3">
+        <h2 class="serif-title text-base font-bold text-[#1E242B]">👨‍👩‍👧‍👦 家庭成員交接與備份</h2>
+        <p class="text-xs text-[#5C6672] leading-relaxed">
+          家長在教室用手機錄影並完成 AI 剪輯後，可匯出「單堂課交接檔」透過 <strong>AirDrop 或 LINE</strong> 傳給孩子的練琴 iPad；孩子匯入檔案並選取影片，即可直接看問題段落練琴。
+        </p>
+
+        <div class="grid grid-cols-1 gap-2.5 pt-1">
+          <button onclick="exportSingleLesson()" class="w-full py-2.5 px-4 rounded-xl bg-[#F7ECEE] border border-[#E5C6CB] text-[#8B2635] font-bold text-xs flex items-center justify-center gap-2">
+            <span>📤 匯出「目前這堂課」交接檔 (AirDrop / LINE)</span>
+          </button>
+
+          <label class="w-full py-2.5 px-4 rounded-xl bg-white border border-[#E6E0D6] text-[#1E242B] font-bold text-xs flex items-center justify-center gap-2 cursor-pointer">
+            <span>📥 匯入家人傳來的課堂 / 備份檔 (.json)</span>
+            <input type="file" accept=".json,application/json" class="hidden" onchange="importJsonData(event)" />
+          </label>
+
+          <button onclick="exportAllBackup()" class="w-full py-2.5 px-4 rounded-xl bg-[#FAF8F5] border border-[#E6E0D6] text-[#5C6672] font-semibold text-xs flex items-center justify-center gap-2">
+            <span>💾 匯出全機所有課程完整備份</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="card-paper p-4 space-y-2">
+        <h3 class="text-xs font-bold text-[#1E242B]">📱 iPhone / iPad 桌面安裝小提醒</h3>
+        <ul class="text-xs text-[#5C6672] space-y-1.5 list-disc pl-4">
+          <li>用 <strong>Safari</strong> 開啟此網址，點底部中央 <strong>「分享（⬆️）」→「加入主畫面」</strong>，即可全螢幕使用。</li>
+          <li>全家人只需共用一組免費 Gemini API Key，點右上角 <strong>「⚙️ API Key」</strong> 貼上一次即可永久記憶在裝置中。</li>
+        </ul>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="tab-bar">
+    <div class="max-w-xl mx-auto grid grid-cols-4 py-1.5">
+      <button onclick="switchTab('clips')" id="nav-clips" class="flex flex-col items-center justify-center py-1 text-[#8B2635] font-bold">
+        <span class="text-lg leading-none">🎬</span>
+        <span class="text-[11px] mt-1">問題剪輯</span>
+      </button>
+      <button onclick="switchTab('notes')" id="nav-notes" class="flex flex-col items-center justify-center py-1 text-[#5C6672] font-medium">
+        <span class="text-lg leading-none">📝</span>
+        <span class="text-[11px] mt-1">紅字筆記</span>
+      </button>
+      <button onclick="switchTab('checklist')" id="nav-checklist" class="flex flex-col items-center justify-center py-1 text-[#5C6672] font-medium">
+        <span class="text-lg leading-none">✅</span>
+        <span class="text-[11px] mt-1">每週練琴</span>
+      </button>
+      <button onclick="switchTab('sync')" id="nav-sync" class="flex flex-col items-center justify-center py-1 text-[#5C6672] font-medium">
+        <span class="text-lg leading-none">👨‍👩‍👧‍👦</span>
+        <span class="text-[11px] mt-1">交接備份</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- MODAL 1: API Key Settings -->
+  <div id="apiModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="serif-title text-base font-bold text-[#1E242B]">⚙️ Gemini API Key 設定</h3>
+        <button onclick="closeModal('apiModal')" class="text-[#5C6672] text-lg font-bold px-2">✕</button>
+      </div>
+      <p class="text-xs text-[#5C6672] leading-relaxed">
+        貼上免費的 Gemini API Key 後，即可使用<strong>「AI 自動分析老師講評並剪輯問題段落」</strong>。金鑰僅儲存在這台手機的瀏覽器中，不會外傳。
+      </p>
+      <div class="space-y-2">
+        <label class="block text-xs font-bold text-[#1E242B]">Gemini API Key</label>
+        <div class="flex gap-2">
+          <input id="apiKeyInput" type="password" placeholder="AIzaSy..." class="flex-1 text-xs px-3 py-2.5 rounded-xl border border-[#E6E0D6] bg-[#FAF8F5] focus:outline-none focus:border-[#8B2635]" />
+          <button onclick="toggleApiVisibility()" class="px-3 py-2 rounded-xl border border-[#E6E0D6] text-xs">👁️</button>
+        </div>
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="inline-block text-xs text-[#8B2635] underline font-medium">
+          👉 前往 Google AI Studio 免費取得 API Key
+        </a>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button onclick="saveApiKey()" class="flex-1 btn-burgundy py-2.5 rounded-xl text-xs font-bold">儲存設定</button>
+        <button onclick="clearApiKey()" class="px-4 py-2.5 rounded-xl border border-[#E6E0D6] text-xs text-[#5C6672]">清除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Manual Add Clip -->
+  <div id="addClipModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-3 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="serif-title text-base font-bold text-[#1E242B]">✂️ 新增問題段落剪輯</h3>
+        <button onclick="closeModal('addClipModal')" class="text-[#5C6672] text-lg font-bold px-2">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[11px] font-bold text-[#5C6672] mb-1">起點秒數 (秒)</label>
+          <input id="clipStartInput" type="number" step="1" min="0" value="0" class="w-full text-xs px-3 py-2 rounded-xl border border-[#E6E0D6]" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-[#5C6672] mb-1">終點秒數 (秒)</label>
+          <input id="clipEndInput" type="number" step="1" min="1" value="15" class="w-full text-xs px-3 py-2 rounded-xl border border-[#E6E0D6]" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold text-[#5C6672] mb-1">段落標題（例如：第 14-18 小節換把位）</label>
+        <input id="clipTitleInput" type="text" placeholder="輸入小節或段落名稱..." class="w-full text-xs px-3 py-2 rounded-xl border border-[#E6E0D6]" />
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold text-[#D32F2F] mb-1">紅字易錯提醒（老師糾正重點）</label>
+        <textarea id="clipWarningInput" rows="2" placeholder="例如：三把位 2 指音準偏高，手腕不要頂住琴頸..." class="w-full text-xs px-3 py-2 rounded-xl border border-[#E6E0D6]"></textarea>
+      </div>
+      <button onclick="confirmAddClip()" class="w-full btn-burgundy py-2.5 rounded-xl text-xs font-bold">加入問題段落清單</button>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Paste Raw Notes to AI Red-Bold Format -->
+  <div id="pasteNoteModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-3 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="serif-title text-base font-bold text-[#1E242B]">📋 貼上上課筆記自動標紅字</h3>
+        <button onclick="closeModal('pasteNoteModal')" class="text-[#5C6672] text-lg font-bold px-2">✕</button>
+      </div>
+      <p class="text-xs text-[#5C6672]">貼上語音轉文字或零散筆記，AI 會自動分類並把易錯點標為紅字粗體：</p>
+      <textarea id="rawNoteTextarea" rows="5" placeholder="例如：今天拉協奏曲第一樂章，第24小節換把位太趕音準偏高，老師說要先放慢練滑音定位；另外頓弓手腕太僵硬，回家每天練空弦頓弓10分鐘..." class="w-full text-xs px-3 py-2 rounded-xl border border-[#E6E0D6]"></textarea>
+      <button id="formatNoteBtn" onclick="analyzeRawTextNotes()" class="w-full btn-burgundy py-2.5 rounded-xl text-xs font-bold">✨ AI 整理分類並標註紅字</button>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'tonic_violin_lessons_v2';
+    const API_STORAGE_KEY = 'tonic_gemini_api_key';
+
+    let state = {
+      currentLessonId: 'lesson_demo',
+      lessons: [
+        {
+          id: 'lesson_demo',
+          title: '範例課堂（可匯入影片覆蓋）',
+          date: new Date().toISOString().slice(0, 10),
+          clips: [
+            {
+              id: 'c1',
+              start: 12,
+              end: 28,
+              title: '第 14–18 小節：三把位換把音準',
+              warning: '左手大拇指不要緊夾琴頸，換把前手臂先帶動，2 指音準目前偏高約半個全音。',
+              category: '音準修正'
+            },
+            {
+              id: 'c2',
+              start: 45,
+              end: 63,
+              title: '第 32 小節：下半弓頓弓 (Martelé) 發音',
+              warning: '起弓前食指要先給弦一點咬合力，手腕保持彈性，避免整條手臂硬壓導致雜音。',
+              category: '弓法與音色'
+            }
+          ],
+          notes: {
+            intonation: [
+              '換把至第三把位時，**先聽見目標音高再移動手指**，避免靠運氣盲猜。',
+              'D 弦上的升 F（2 指）容易偏低，**請對照空弦 A 確認五度共鳴**。'
+            ],
+            bowing: [
+              '長音運弓時保持弓毛與琴馬平行，**中弓到弓尖段右肩不要聳起**。',
+              '頓弓顆粒感不足，**每個音之間要有清楚的止弓呼吸感**。'
+            ],
+            fingering: [
+              '十六分音符快速音群**不可搶拍**，先用附點節奏拆解練穩左手獨立性。'
+            ],
+            homework: [
+              '每天開節拍器 ♩=60 慢練第 14–35 小節，**連續拉對 3 次才可加速**。'
+            ]
+          },
+          checklist: [
+            {
+              id: 't1',
+              text: '空弦與換把定位練習 10 分鐘（**注意左手拇指放鬆不緊抓**）',
+              done: false,
+              count: 2,
+              days: [true, true, false, false, false, false, false]
+            },
+            {
+              id: 't2',
+              text: '第 14–18 小節三把位慢速音準檢核（**對照空弦聽共鳴**）',
+              done: false,
+              count: 1,
+              days: [true, false, false, false, false, false, false]
+            },
+            {
+              id: 't3',
+              text: '下半弓頓弓發音練習（**起弓先咬弦、手腕放鬆**）',
+              done: false,
+              count: 0,
+              days: [false, false, false, false, false, false, false]
+            }
+          ]
+        }
+      ]
+    };
+
+    let currentUploadedFile = null;
+    let activeClip = null;
+    let isLoopEnabled = true;
+    let playbackSpeed = 1.0;
+    let manualInSec = 0;
+    let manualOutSec = 15;
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && Array.isArray(parsed.lessons) && parsed.lessons.length > 0) {
+            state = parsed;
+          }
+        }
+      } catch (e) {
+        console.error('Load state failed', e);
+      }
+      updateApiDot();
+      renderAll();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Save state failed', e);
+      }
+    }
+
+    function getCurrentLesson() {
+      return state.lessons.find(l => l.id === state.currentLessonId) || state.lessons[0];
+    }
+
+    function formatRedBold(text) {
+      if (!text) return '';
+      const escaped = text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      return escaped.replace(/\*\*(.+?)\*\*/g, '<span class="red-alert-text">$1</span>');
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const mins = Math.floor(s / 60);
+      const secs = s % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function switchTab(tabName) {
+      ['clips', 'notes', 'checklist', 'sync'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+        const navBtn = document.getElementById(`nav-${t}`);
+        if (t === tabName) {
+          navBtn.classList.remove('text-[#5C6672]', 'font-medium');
+          navBtn.classList.add('text-[#8B2635]', 'font-bold');
+        } else {
+          navBtn.classList.remove('text-[#8B2635]', 'font-bold');
+          navBtn.classList.add('text-[#5C6672]', 'font-medium');
+        }
+      });
+    }
+
+    function openApiModal() {
+      document.getElementById('apiKeyInput').value = localStorage.getItem(API_STORAGE_KEY) || '';
+      document.getElementById('apiModal').classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function toggleApiVisibility() {
+      const inp = document.getElementById('apiKeyInput');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
+    function saveApiKey() {
+      const val = document.getElementById('apiKeyInput').value.trim();
+      if (val) {
+        localStorage.setItem(API_STORAGE_KEY, val);
+      } else {
+        localStorage.removeItem(API_STORAGE_KEY);
+      }
+      updateApiDot();
+      closeModal('apiModal');
+    }
+
+    function clearApiKey() {
+      localStorage.removeItem(API_STORAGE_KEY);
+      document.getElementById('apiKeyInput').value = '';
+      updateApiDot();
+    }
+
+    function updateApiDot() {
+      const hasKey = Boolean(localStorage.getItem(API_STORAGE_KEY));
+      const dot = document.getElementById('apiStatusDot');
+      dot.className = hasKey ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-amber-500';
+    }
+
+    function switchLesson(id) {
+      state.currentLessonId = id;
+      activeClip = null;
+      saveState();
+      renderAll();
+    }
+
+    function createNewLesson() {
+      const today = new Date().toISOString().slice(0, 10);
+      const num = state.lessons.length + 1;
+      const title = prompt('請輸入新堂課名稱：', `${today} 第 ${num} 堂課`);
+      if (!title) return;
+      const newLesson = {
+        id: 'lesson_' + Date.now(),
+        title: title.trim(),
+        date: today,
+        clips: [],
+        notes: { intonation: [], bowing: [], fingering: [], homework: [] },
+        checklist: []
+      };
+      state.lessons.unshift(newLesson);
+      state.currentLessonId = newLesson.id;
+      activeClip = null;
+      saveState();
+      renderAll();
+    }
+
+    function handleMediaUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      currentUploadedFile = file;
+      const url = URL.createObjectURL(file);
+      const video = document.getElementById('lessonVideo');
+      video.src = url;
+      video.playbackRate = playbackSpeed;
+      document.getElementById('playerWrapper').classList.remove('hidden');
+      document.getElementById('mediaFileName').textContent = `已載入：${file.name}`;
+    }
+
+    const videoEl = document.getElementById('lessonVideo');
+    videoEl.addEventListener('timeupdate', () => {
+      if (!activeClip) return;
+      if (videoEl.currentTime >= activeClip.end) {
+        if (isLoopEnabled) {
+          videoEl.currentTime = activeClip.start;
+          videoEl.play().catch(() => {});
+        } else {
+          videoEl.pause();
+          activeClip = null;
+          renderClips();
+        }
+      }
+    });
+
+    function playProblemClip(clipId) {
+      const lesson = getCurrentLesson();
+      const clip = lesson.clips.find(c => c.id === clipId);
+      if (!clip) return;
+
+      if (!videoEl.src) {
+        alert('請先點擊上方「🎬 匯入錄影」選取本堂課的影片或錄音檔，即可自動跳轉到此秒數播放！');
+        return;
+      }
+
+      activeClip = clip;
+      videoEl.currentTime = clip.start;
+      videoEl.playbackRate = playbackSpeed;
+      videoEl.play().catch(err => console.warn('Playback prevented:', err));
+      renderClips();
+      document.getElementById('playerWrapper').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function adjustClipTime(clipId, field, delta) {
+      const lesson = getCurrentLesson();
+      const clip = lesson.clips.find(c => c.id === clipId);
+      if (!clip) return;
+      if (field === 'start') {
+        clip.start = Math.max(0, Math.min(clip.end - 1, clip.start + delta));
+      } else {
+        clip.end = Math.max(clip.start + 1, clip.end + delta);
+      }
+      saveState();
+      renderClips();
+    }
+
+    function deleteClip(clipId) {
+      if (!confirm('確定要刪除這個問題段落嗎？')) return;
+      const lesson = getCurrentLesson();
+      lesson.clips = lesson.clips.filter(c => c.id !== clipId);
+      if (activeClip && activeClip.id === clipId) activeClip = null;
+      saveState();
+      renderClips();
+    }
+
+    function toggleLoopMode() {
+      isLoopEnabled = !isLoopEnabled;
+      const btn = document.getElementById('loopToggleBtn');
+      if (isLoopEnabled) {
+        btn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold border border-[#8B2635] bg-[#F7ECEE] text-[#8B2635]';
+        btn.textContent = '🔁 片段循環：開啟';
+      } else {
+        btn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold border border-[#E6E0D6] bg-[#FAF8F5] text-[#5C6672]';
+        btn.textContent = '➡️ 片段循環：關閉';
+      }
+    }
+
+    function togglePlaybackSpeed() {
+      playbackSpeed = playbackSpeed === 1.0 ? 0.75 : 1.0;
+      videoEl.playbackRate = playbackSpeed;
+      const btn = document.getElementById('speedToggleBtn');
+      btn.textContent = playbackSpeed === 0.75 ? '🐢 0.75x 慢速' : '🐢 1.0x 原速';
+      btn.className = playbackSpeed === 0.75
+        ? 'px-2.5 py-1 rounded-lg text-xs font-semibold border border-[#8B2635] bg-[#F7ECEE] text-[#8B2635]'
+        : 'px-2.5 py-1 rounded-lg text-xs font-semibold border border-[#E6E0D6] bg-[#FAF8F5] text-[#1E242B]';
+    }
+
+    function markManualPoint(type) {
+      const current = Math.floor(videoEl.currentTime || 0);
+      if (type === 'in') {
+        manualInSec = current;
+        alert(`已設定起點 (In)：${formatTime(manualInSec)}`);
+      } else {
+        manualOutSec = Math.max(manualInSec + 2, current);
+        alert(`已設定終點 (Out)：${formatTime(manualOutSec)}`);
+      }
+    }
+
+    function addManualClipFromPoints() {
+      document.getElementById('clipStartInput').value = manualInSec;
+      document.getElementById('clipEndInput').value = Math.max(manualInSec + 2, manualOutSec);
+      document.getElementById('clipTitleInput').value = '';
+      document.getElementById('clipWarningInput').value = '';
+      document.getElementById('addClipModal').classList.remove('hidden');
+    }
+
+    function openAddClipModal() {
+      addManualClipFromPoints();
+    }
+
+    function confirmAddClip() {
+      const start = Math.max(0, parseInt(document.getElementById('clipStartInput').value, 10) || 0);
+      const end = Math.max(start + 1, parseInt(document.getElementById('clipEndInput').value, 10) || start + 10);
+      const title = document.getElementById('clipTitleInput').value.trim() || `問題段落 (${formatTime(start)} - ${formatTime(end)})`;
+      const warning = document.getElementById('clipWarningInput').value.trim() || '注意此段落音準與運弓穩定度。';
+
+      const lesson = getCurrentLesson();
+      lesson.clips.push({
+        id: 'clip_' + Date.now(),
+        start,
+        end,
+        title,
+        warning,
+        category: '重點剪輯'
+      });
+      saveState();
+      renderClips();
+      closeModal('addClipModal');
+    }
+
+    function setAiProgress(show, text = '', pct = 0) {
+      const box = document.getElementById('aiProgressBox');
+      if (!show) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      document.getElementById('aiProgressText').textContent = text;
+      document.getElementById('aiProgressPct').textContent = `${pct}%`;
+      document.getElementById('aiProgressBar').style.width = `${pct}%`;
+    }
+
+    async function uploadFileToGemini(file, apiKey) {
+      const mimeType = file.type || 'video/mp4';
+      const startRes = await fetch(`https://generativelanguage.googleapis.com/upload/v1beta/files?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: {
+          'X-Goog-Upload-Protocol': 'resumable',
+          'X-Goog-Upload-Command': 'start',
+          'X-Goog-Upload-Header-Content-Length': String(file.size),
+          'X-Goog-Upload-Header-Content-Type': mimeType,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ file: { display_name: file.name } })
+      });
+
+      if (!startRes.ok) throw new Error('無法啟動 Gemini 影音上傳，請確認 API Key 是否正確。');
+      const uploadUrl = startRes.headers.get('X-Goog-Upload-URL');
+
+      const uploadRes = await fetch(uploadUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Length': String(file.size),
+          'X-Goog-Upload-Offset': '0',
+          'X-Goog-Upload-Command': 'upload, finalize'
+        },
+        body: file
+      });
+
+      if (!uploadRes.ok) throw new Error('影音上傳失敗，建議將單段影片控制在 5 分鐘內再試。');
+      const fileInfo = await uploadRes.json();
+      let fileObj = fileInfo.file;
+
+      let retries = 0;
+      while (fileObj.state === 'PROCESSING' && retries < 25) {
+        await new Promise(r => setTimeout(r, 2000));
+        const checkRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/${fileObj.name}?key=${encodeURIComponent(apiKey)}`);
+        fileObj = await checkRes.json();
+        retries++;
+      }
+
+      if (fileObj.state !== 'ACTIVE') {
+        throw new Error('影音轉碼處理逾時，請改用較短的片段重試。');
+      }
+      return fileObj;
+    }
+
+    async function runAiVideoAnalysis() {
+      const apiKey = localStorage.getItem(API_STORAGE_KEY);
+      if (!apiKey) {
+        openApiModal();
+        return;
+      }
+      if (!currentUploadedFile) {
+        alert('請先點擊「🎬 匯入錄影」選取一段上課影片或錄音檔！');
+        return;
+      }
+
+      const btn = document.getElementById('aiAnalyzeBtn');
+      btn.disabled = true;
+      btn.classList.add('opacity-60');
+
+      try {
+        setAiProgress(true, '步驟 1/3：正在傳送上課影音至 Gemini AI...', 30);
+        const uploadedFile = await uploadFileToGemini(currentUploadedFile, apiKey);
+
+        setAiProgress(true, '步驟 2/3：AI 正在聽辨老師喊停與糾正的時間軸...', 68);
+        const promptText = `你是一位專業的小提琴教學助教（風格類似 Ray Chen 的 Tonic Notes）。請仔細聆聽並觀看這段小提琴上課錄影/錄音，找出老師喊停、糾正學生錯誤、或親自示範正確拉法的關鍵時間段落，自動剪輯出來。
+請嚴格以 JSON 格式回傳，不要包含 Markdown 標記，結構如下：
+{
+  "clips": [
+    {
+      "start": 起始秒數(整數),
+      "end": 結束秒數(整數),
+      "title": "小節與問題簡稱（例如：第 14-18 小節：三把位音準偏高）",
+      "warning": "老師指出的具體錯誤與修正動作（簡潔有力，直接點出容易錯的地方）",
+      "category": "音準修正 或 弓法與音色 或 指法與節奏"
+    }
+  ],
+  "notes": {
+    "intonation": ["音準修正條列，最關鍵易錯的字詞請用 **雙星號** 包起來標紅字"],
+    "bowing": ["弓法與音色條列，關鍵易錯詞用 **雙星號** 標紅字"],
+    "fingering": ["指法與節奏條列，關鍵易錯詞用 **雙星號** 標紅字"],
+    "homework": ["回家練習重點條列，關鍵易錯詞用 **雙星號** 標紅字"]
+  },
+  "checklist": [
+    "具體可執行的每週練琴任務（易錯提醒用 **雙星號** 標紅字）"
+  ]
+}`;
+
+        const genRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { fileData: { mimeType: uploadedFile.mimeType, fileUri: uploadedFile.uri } },
+                { text: promptText }
+              ]
+            }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              temperature: 0.2
+            }
+          })
+        });
+
+        if (!genRes.ok) {
+          const errData = await genRes.json().catch(() => ({}));
+          throw new Error(errData.error?.message || 'AI 分析失敗，請檢查 API Key 配額或網路狀態。');
+        }
+
+        setAiProgress(true, '步驟 3/3：正在產生問題剪輯卡與紅字練琴表...', 92);
+        const genData = await genRes.json();
+        const rawText = genData.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        const parsed = JSON.parse(rawText);
+
+        const lesson = getCurrentLesson();
+        if (Array.isArray(parsed.clips) && parsed.clips.length > 0) {
+          lesson.clips = parsed.clips.map((c, idx) => ({
+            id: 'ai_clip_' + Date.now() + '_' + idx,
+            start: Math.max(0, Number(c.start) || 0),
+            end: Math.max((Number(c.start) || 0) + 3, Number(c.end) || 10),
+            title: c.title || `問題段落 #${idx + 1}`,
+            warning: c.warning || '注意老師示範的音準與弓法細節。',
+            category: c.category || '老師糾正'
+          }));
+        }
+
+        if (parsed.notes) {
+          lesson.notes = {
+            intonation: parsed.notes.intonation || [],
+            bowing: parsed.notes.bowing || [],
+            fingering: parsed.notes.fingering || [],
+            homework: parsed.notes.homework || []
+          };
+        }
+
+        if (Array.isArray(parsed.checklist) && parsed.checklist.length > 0) {
+          lesson.checklist = parsed.checklist.map((item, idx) => ({
+            id: 'ai_task_' + Date.now() + '_' + idx,
+            text: item,
+            done: false,
+            count: 0,
+            days: [false, false, false, false, false, false, false]
+          }));
+        }
+
+        saveState();
+        renderAll();
+        setAiProgress(false);
+        alert(`🎉 分析完成！AI 已自動為你剪輯出 ${lesson.clips.length} 個問題段落並整理好紅字筆記。`);
+      } catch (err) {
+        console.error(err);
+        setAiProgress(false);
+        alert('分析發生問題：' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('opacity-60');
+      }
+    }
+
+    function openPasteNoteModal() {
+      document.getElementById('pasteNoteModal').classList.remove('hidden');
+    }
+
+    async function analyzeRawTextNotes() {
+      const apiKey = localStorage.getItem(API_STORAGE_KEY);
+      if (!apiKey) {
+        closeModal('pasteNoteModal');
+        openApiModal();
+        return;
+      }
+      const raw = document.getElementById('rawNoteTextarea').value.trim();
+      if (!raw) return;
+
+      const btn = document.getElementById('formatNoteBtn');
+      btn.disabled = true;
+      btn.textContent = '⏳ 正在整理並標註紅字...';
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [{
+                text: `請將以下小提琴上課筆記整理為 JSON 格式，把老師特別糾正或容易出錯的地方用 **雙星號** 包起來以便顯示為紅字粗體：\n\n${raw}\n\n回傳 JSON 結構：{"notes":{"intonation":[],"bowing":[],"fingering":[],"homework":[]},"checklist":[]}`
+              }]
+            }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
+          })
+        });
+        const data = await res.json();
+        const parsed = JSON.parse(data.candidates[0].content.parts[0].text);
+        const lesson = getCurrentLesson();
+        if (parsed.notes) lesson.notes = parsed.notes;
+        if (Array.isArray(parsed.checklist)) {
+          lesson.checklist = parsed.checklist.map((t, i) => ({
+            id: 'txt_task_' + Date.now() + '_' + i,
+            text: t,
+            done: false,
+            count: 0,
+            days: [false, false, false, false, false, false, false]
+          }));
+        }
+        saveState();
+        renderAll();
+        closeModal('pasteNoteModal');
+      } catch (e) {
+        alert('整理失敗：' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✨ AI 整理分類並標註紅字';
+      }
+    }
+
+    function toggleTaskDone(taskId) {
+      const lesson = getCurrentLesson();
+      const task = lesson.checklist.find(t => t.id === taskId);
+      if (task) {
+        task.done = !task.done;
+        saveState();
+        renderChecklist();
+      }
+    }
+
+    function toggleTaskDay(taskId, dayIdx) {
+      const lesson = getCurrentLesson();
+      const task = lesson.checklist.find(t => t.id === taskId);
+      if (task) {
+        task.days[dayIdx] = !task.days[dayIdx];
+        if (task.days[dayIdx]) task.count = (task.count || 0) + 1;
+        saveState();
+        renderChecklist();
+      }
+    }
+
+    function changeTaskCount(taskId, delta) {
+      const lesson = getCurrentLesson();
+      const task = lesson.checklist.find(t => t.id === taskId);
+      if (task) {
+        task.count = Math.max(0, (task.count || 0) + delta);
+        saveState();
+        renderChecklist();
+      }
+    }
+
+    function addChecklistItem() {
+      const inp = document.getElementById('newTaskInput');
+      const val = inp.value.trim();
+      if (!val) return;
+      const lesson = getCurrentLesson();
+      lesson.checklist.push({
+        id: 'task_' + Date.now(),
+        text: val,
+        done: false,
+        count: 0,
+        days: [false, false, false, false, false, false, false]
+      });
+      inp.value = '';
+      saveState();
+      renderChecklist();
+    }
+
+    function deleteTask(taskId) {
+      const lesson = getCurrentLesson();
+      lesson.checklist = lesson.checklist.filter(t => t.id !== taskId);
+      saveState();
+      renderChecklist();
+    }
+
+    function resetWeekDots() {
+      if (!confirm('要將本堂課所有項目的「一～日」打卡圓點歸零以開始新的一週嗎？')) return;
+      const lesson = getCurrentLesson();
+      lesson.checklist.forEach(t => {
+        t.days = [false, false, false, false, false, false, false];
+        t.done = false;
+      });
+      saveState();
+      renderChecklist();
+    }
+
+    function downloadJson(obj, filename) {
+      const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportSingleLesson() {
+      const lesson = getCurrentLesson();
+      downloadJson({ type: 'single_lesson', lesson }, `${lesson.title}_交接檔.json`);
+    }
+
+    function exportAllBackup() {
+      downloadJson({ type: 'full_backup', state }, `小提琴練琴完整備份_${new Date().toISOString().slice(0,10)}.json`);
+    }
+
+    function importJsonData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (data.type === 'single_lesson' && data.lesson) {
+            const imported = { ...data.lesson, id: 'lesson_' + Date.now() };
+            state.lessons.unshift(imported);
+            state.currentLessonId = imported.id;
+            saveState();
+            renderAll();
+            alert(`已成功匯入堂課：「${imported.title}」！`);
+          } else if (data.type === 'full_backup' && data.state) {
+            state = data.state;
+            saveState();
+            renderAll();
+            alert('已成功還原完整備份資料！');
+          } else {
+            alert('檔案格式不符，請確認是否為本 App 匯出的 .json 檔案。');
+          }
+        } catch (err) {
+          alert('讀取 JSON 檔案失敗：' + err.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function renderAll() {
+      const select = document.getElementById('lessonSelect');
+      select.innerHTML = state.lessons.map(l =>
+        `<option value="${l.id}" ${l.id === state.currentLessonId ? 'selected' : ''}>${l.title}</option>`
+      ).join('');
+
+      renderClips();
+      renderNotes();
+      renderChecklist();
+    }
+
+    function renderClips() {
+      const lesson = getCurrentLesson();
+      document.getElementById('clipCount').textContent = lesson.clips.length;
+      const container = document.getElementById('clipsContainer');
+
+      if (lesson.clips.length === 0) {
+        container.innerHTML = `
+          <div class="card-paper p-6 text-center space-y-1">
+            <p class="text-sm font-bold text-[#1E242B]">尚無問題段落剪輯</p>
+            <p class="text-xs text-[#5C6672]">匯入上課影片並點擊「✨ AI 自動分析」，即可自動切出老師糾正的片段</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = lesson.clips.map(clip => {
+        const isPlaying = activeClip && activeClip.id === clip.id;
+        return `
+          <div class="card-paper p-3.5 space-y-2.5 ${isPlaying ? 'ring-2 ring-[#8B2635] bg-[#FFFDFB]' : ''}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="space-y-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#F7ECEE] text-[#8B2635]">
+                    ⏱ ${formatTime(clip.start)} – ${formatTime(clip.end)}
+                  </span>
+                  <span class="text-[11px] font-medium text-[#5C6672]">${clip.category || '問題段落'}</span>
+                </div>
+                <h4 class="text-sm font-bold text-[#1E242B]">${clip.title}</h4>
+              </div>
+              <button onclick="deleteClip('${clip.id}')" class="text-xs text-[#9CA3AF] hover:text-[#D32F2F] px-1">✕</button>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-[#FFF5F5] border border-[#FAD2D2] text-xs leading-relaxed">
+              <span class="red-alert-text">⚠️ 易錯提醒：</span>
+              <span class="red-alert-text">${clip.warning}</span>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <button onclick="playProblemClip('${clip.id}')" class="btn-burgundy px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5">
+                <span>${isPlaying ? '🔊 正在循環播放...' : '▶ 播放此問題片段'}</span>
+              </button>
+
+              <div class="flex items-center gap-1 text-[11px] text-[#5C6672]">
+                <span>起點</span>
+                <button onclick="adjustClipTime('${clip.id}', 'start', -1)" class="px-1.5 py-0.5 rounded bg-[#FAF8F5] border border-[#E6E0D6]">-1s</button>
+                <button onclick="adjustClipTime('${clip.id}', 'start', 1)" class="px-1.5 py-0.5 rounded bg-[#FAF8F5] border border-[#E6E0D6]">+1s</button>
+                <span class="ml-1">終點</span>
+                <button onclick="adjustClipTime('${clip.id}', 'end', -1)" class="px-1.5 py-0.5 rounded bg-[#FAF8F5] border border-[#E6E0D6]">-1s</button>
+                <button onclick="adjustClipTime('${clip.id}', 'end', 1)" class="px-1.5 py-0.5 rounded bg-[#FAF8F5] border border-[#E6E0D6]">+1s</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderNotes() {
+      const lesson = getCurrentLesson();
+      const sections = [
+        { key: 'intonation', icon: '🎯', title: '音準修正' },
+        { key: 'bowing', icon: '🎻', title: '弓法與音色' },
+        { key: 'fingering', icon: '🖐️', title: '指法與節奏' },
+        { key: 'homework', icon: '🏠', title: '回家練習重點' }
+      ];
+
+      const container = document.getElementById('notesContainer');
+      container.innerHTML = sections.map(sec => {
+        const items = (lesson.notes && lesson.notes[sec.key]) || [];
+        return `
+          <div class="p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E0D6] space-y-1.5">
+            <h3 class="text-xs font-bold text-[#8B2635] flex items-center gap-1">
+              <span>${sec.icon}</span>
+              <span>${sec.title}</span>
+            </h3>
+            ${items.length === 0
+              ? '<p class="text-xs text-[#9CA3AF]">尚無紀錄</p>'
+              : `<ul class="space-y-1.5 text-xs text-[#1E242B] list-disc pl-4 leading-relaxed">
+                  ${items.map(item => `<li>${formatRedBold(item)}</li>`).join('')}
+                </ul>`
+            }
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderChecklist() {
+      const lesson = getCurrentLesson();
+      const container = document.getElementById('checklistContainer');
+      const dayLabels = ['一', '二', '三', '四', '五', '六', '日'];
+
+      if (lesson.checklist.length === 0) {
+        container.innerHTML = `<p class="text-xs text-center text-[#9CA3AF] py-4">尚無練琴項目，可在上方輸入新增或由 AI 自動產生</p>`;
+        return;
+      }
+
+      container.innerHTML = lesson.checklist.map(task => `
+        <div class="p-3 rounded-xl border border-[#E6E0D6] bg-[#FAF8F5]/60 space-y-2.5">
+          <div class="flex items-start gap-2.5">
+            <input type="checkbox" ${task.done ? 'checked' : ''} onchange="toggleTaskDone('${task.id}')" class="mt-0.5 w-4 h-4 accent-[#8B2635] rounded" />
+            <div class="flex-1 text-xs leading-relaxed ${task.done ? 'line-through text-[#9CA3AF]' : 'text-[#1E242B]'}">
+              ${formatRedBold(task.text)}
+            </div>
+            <button onclick="deleteTask('${task.id}')" class="text-xs text-[#9CA3AF] hover:text-[#D32F2F]">✕</button>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pl-6">
+            <div class="flex items-center gap-1">
+              ${dayLabels.map((label, idx) => `
+                <button onclick="toggleTaskDay('${task.id}', ${idx})" class="day-dot ${task.days && task.days[idx] ? 'active' : ''}">
+                  ${label}
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-white px-2 py-0.5 rounded-lg border border-[#E6E0D6]">
+              <button onclick="changeTaskCount('${task.id}', -1)" class="text-xs font-bold text-[#5C6672] px-1">−</button>
+              <span class="text-xs font-bold text-[#8B2635] min-w-[24px] text-center">${task.count || 0}次</span>
+              <button onclick="changeTaskCount('${task.id}', 1)" class="text-xs font-bold text-[#8B2635] px-1">+</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    loadState();
+  </script>
+</body>
+</html>
