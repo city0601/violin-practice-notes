@@ -86,6 +86,13 @@
       border-color: var(--accent-burgundy);
       color: #FFFFFF;
     }
+    @keyframes pulse-ring {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.15); }
+    }
+    .rec-dot-pulse {
+      animation: pulse-ring 1.2s infinite ease-in-out;
+    }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
@@ -100,7 +107,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="serif-title text-base font-bold tracking-tight text-[#1E242B] truncate">練琴筆記</h1>
-            <span id="headerVersionBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#E6E0D6]/70 text-[#5C6672] shrink-0">v2.4</span>
+            <span id="headerVersionBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#E6E0D6]/70 text-[#5C6672] shrink-0">v2.5</span>
           </div>
           <div class="flex items-center gap-1.5">
             <select id="lessonSelect" onchange="switchLesson(this.value)" class="text-xs font-medium text-[#8B2635] bg-transparent border-none p-0 pr-4 focus:outline-none truncate max-w-[165px]"></select>
@@ -124,18 +131,42 @@
     <!-- TAB 1: 課堂剪輯與播放器 -->
     <section id="tab-clips" class="space-y-4">
       <div class="card-paper p-3.5 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5">
-              <h2 class="text-sm font-bold text-[#1E242B]">上課錄影 / 錄音播放器</h2>
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <h2 class="text-sm font-bold text-[#1E242B]">上課錄影 / 錄音</h2>
               <span id="dbSavedBadge" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">💾 已離線保存</span>
             </div>
-            <p id="mediaFileName" class="text-xs text-[#5C6672] truncate max-w-[215px]">支援影片 (.mov/.mp4) 或純錄音 (.m4a/.mp3)</p>
+            <p id="mediaFileName" class="text-xs text-[#5C6672] truncate max-w-[205px] mt-0.5">支援一鍵現場錄音或匯入影音</p>
           </div>
-          <label class="btn-burgundy px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1 shadow-xs shrink-0">
-            <span>🎬 匯入影音</span>
-            <input id="mediaInput" type="file" accept="video/*,audio/*,.mov,.mp4,.m4a,.mp3,.wav" class="hidden" onchange="handleMediaUpload(event)" />
-          </label>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="recordToggleBtn" onclick="toggleLiveRecording()" class="px-2.5 py-1.5 rounded-full text-xs font-bold bg-[#FFF1F2] text-[#D32F2F] border border-[#FECDD3] inline-flex items-center gap-1 shadow-xs">
+              <span id="recordBtnIcon">🎙️</span>
+              <span id="recordBtnText">現場錄音</span>
+            </button>
+            <label class="btn-burgundy px-2.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1 shadow-xs">
+              <span>🎬 匯入</span>
+              <input id="mediaInput" type="file" accept="video/*,audio/*,.mov,.mp4,.m4a,.mp3,.wav" class="hidden" onchange="handleMediaUpload(event)" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Live Recording Status Banner -->
+        <div id="liveRecordBanner" class="hidden p-3 rounded-xl bg-[#FFF5F5] border border-[#FECACA] space-y-2">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#D32F2F] rec-dot-pulse"></span>
+              <span class="text-xs font-bold text-[#D32F2F]">課堂即時錄音中...</span>
+              <span id="recordTimerText" class="text-xs font-mono font-bold text-[#1E242B] bg-white px-2 py-0.5 rounded border border-[#FECACA]">00:00</span>
+            </div>
+            <button onclick="stopLiveRecording()" class="px-3 py-1 rounded-lg bg-[#D32F2F] text-white text-xs font-bold shadow-xs">
+              ⏹️ 停止並儲存
+            </button>
+          </div>
+          <p class="text-[11px] text-[#7F1D1D] leading-snug">
+            💡 錄音時請保持此畫面開啟（勿按電源鍵鎖屏或切換到 LINE），系統已自動啟用螢幕常亮保護。
+          </p>
         </div>
 
         <div id="playerWrapper" class="hidden rounded-xl overflow-hidden bg-black relative">
@@ -184,8 +215,46 @@
       </div>
     </section>
 
-    <!-- TAB 2: 紅字課堂筆記 -->
+    <!-- TAB 2: 紅字課堂筆記與課後 AI 追問 -->
     <section id="tab-notes" class="hidden space-y-4">
+      <!-- Post-Class AI Tutor Q&A Card -->
+      <div class="card-paper p-4 space-y-3 border-[#E5C6CB]">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="serif-title text-base font-bold text-[#1E242B] flex items-center gap-1.5">
+              <span>💬 課後 AI 助教追問</span>
+            </h2>
+            <p class="text-xs text-[#5C6672]">結合本堂課筆記與錄音內容，練琴卡關隨時發問</p>
+          </div>
+          <button onclick="clearLessonChat()" class="text-[11px] px-2 py-1 rounded-lg border border-[#E6E0D6] text-[#5C6672] bg-[#FAF8F5]">
+            清除對話
+          </button>
+        </div>
+
+        <!-- Quick Suggested Prompts -->
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button onclick="askQuickQuestion('老師這堂課最強調哪三個容易出錯的動作？請條列說明。')" class="shrink-0 text-[11px] px-2.5 py-1 rounded-full bg-[#F7ECEE] text-[#8B2635] font-medium">
+            🎯 最易錯三個重點？
+          </button>
+          <button onclick="askQuickQuestion('請幫我把這堂課內容，規劃成每天 20 分鐘的練琴時間分配表。')" class="shrink-0 text-[11px] px-2.5 py-1 rounded-full bg-[#FAF8F5] border border-[#E6E0D6] text-[#1E242B] font-medium">
+            ⏱️ 每天 20 分鐘怎麼練？
+          </button>
+          <button onclick="askQuickQuestion('請用孩子聽得懂的比喻，解釋老師這堂課說的運弓或音準調整方法。')" class="shrink-0 text-[11px] px-2.5 py-1 rounded-full bg-[#FAF8F5] border border-[#E6E0D6] text-[#1E242B] font-medium">
+            🧒 用白話解釋給孩子聽
+          </button>
+        </div>
+
+        <!-- Chat Messages List -->
+        <div id="aiChatMessages" class="space-y-2.5 max-h-[280px] overflow-y-auto pr-0.5"></div>
+
+        <!-- Question Input Box -->
+        <div class="flex gap-2 pt-1">
+          <input id="aiQuestionInput" type="text" onkeydown="if(event.key==='Enter') sendLessonQuestion()" placeholder="輸入問題（例如：第 14 小節換把位手腕怎麼放？）..." class="flex-1 text-xs px-3 py-2.5 rounded-xl border border-[#E6E0D6] bg-[#FAF8F5] focus:outline-none focus:border-[#8B2635]" />
+          <button id="sendQaBtn" onclick="sendLessonQuestion()" class="btn-burgundy px-3.5 py-2 rounded-xl text-xs font-bold shrink-0">發問</button>
+        </div>
+      </div>
+
+      <!-- Structured Red-Bold Lesson Notes -->
       <div class="card-paper p-4 space-y-3">
         <div class="flex items-center justify-between">
           <div>
@@ -254,7 +323,7 @@
           <span id="storageUsageText" class="text-[11px] font-mono font-semibold text-[#5C6672]">計算中...</span>
         </div>
         <p class="text-xs text-[#5C6672] leading-relaxed">
-          匯入的錄音或影片會自動儲存在這台手機的瀏覽器專屬空間中，重開網頁免重新選檔。若舊堂課已練熟，可單獨清除該堂影音釋放手機空間（文字筆記與檢核表會完整保留）。
+          現場錄音或匯入的影音會自動儲存在這台手機的瀏覽器專屬空間中，重開網頁免重新選檔。若舊堂課已練熟，可單獨清除該堂影音釋放手機空間（文字筆記與檢核表會完整保留）。
         </p>
         <div class="flex gap-2">
           <button onclick="clearCurrentLessonMedia()" class="flex-1 py-2 px-3 rounded-xl border border-[#E6E0D6] bg-[#FAF8F5] text-[#1E242B] font-semibold text-xs">
@@ -269,12 +338,12 @@
       <div class="card-paper p-4 space-y-2">
         <div class="flex items-center justify-between">
           <h3 class="text-xs font-bold text-[#1E242B]">📱 iPhone / iPad 桌面安裝與使用小提醒</h3>
-          <span id="fullVersionLabel" class="text-[11px] font-mono font-semibold text-[#8B2635] bg-[#F7ECEE] px-2 py-0.5 rounded-full">v2.4 (2026.12.08)</span>
+          <span id="fullVersionLabel" class="text-[11px] font-mono font-semibold text-[#8B2635] bg-[#F7ECEE] px-2 py-0.5 rounded-full">v2.5 (2026.12.08)</span>
         </div>
         <ul class="text-xs text-[#5C6672] space-y-1.5 list-disc pl-4">
           <li>請固定從桌面<strong>「練琴筆記」小提琴圖示</strong>開啟（勿從 LINE 內建視窗開啟），所有錄音、影片與紀錄才會永久留存。</li>
-          <li>遇到晚上尖峰時段模型忙碌時，程式會自動倒數 5 秒並輪流切換 <strong>Gemini 4 Hydrogen / 3.8 Flash / 3.5 Flash-Lite / 4 Neon</strong> 重試，無需手動重新上傳。</li>
-          <li>使用純錄音檔（`.m4a`）上傳、離線儲存與 AI 聽辨速度最快，佔用手機空間不到影片的十分之一。</li>
+          <li>使用<strong>「🎙️ 現場錄音」</strong>時，請保持網頁在前景畫面（勿鎖屏或切換 App）；若需鎖屏錄音，建議用系統「語音備忘錄」錄完再匯入。</li>
+          <li>遇到晚上尖峰時段模型忙碌時，程式會自動倒數 5 秒並輪流切換 <strong>Gemini 4 Hydrogen / 3.8 Flash / 3.5 Flash-Lite / 4 Neon</strong> 重試。</li>
         </ul>
       </div>
     </section>
@@ -290,7 +359,7 @@
       </button>
       <button onclick="switchTab('notes')" id="nav-notes" class="flex flex-col items-center justify-center py-1 text-[#5C6672] font-medium">
         <span class="text-lg leading-none">📝</span>
-        <span class="text-[11px] mt-1">紅字筆記</span>
+        <span class="text-[11px] mt-1">筆記與助教</span>
       </button>
       <button onclick="switchTab('checklist')" id="nav-checklist" class="flex flex-col items-center justify-center py-1 text-[#5C6672] font-medium">
         <span class="text-lg leading-none">✅</span>
@@ -311,7 +380,7 @@
         <button onclick="closeModal('apiModal')" class="text-[#5C6672] text-lg font-bold px-2">✕</button>
       </div>
       <p class="text-xs text-[#5C6672] leading-relaxed">
-        貼上你的 Gemini API Key（支援新版 <code>AQ.</code> 與 <code>AIzaSy</code> 金鑰）後，即可使用 <strong>Gemini 4</strong> 自動聽辨老師講評並剪輯問題段落。金鑰僅儲存在這台手機本機中，永久有效且不會外傳。
+        貼上你的 Gemini API Key（支援新版 <code>AQ.</code> 與 <code>AIzaSy</code> 金鑰）後，即可使用 <strong>Gemini 4</strong> 自動聽辨老師講評、剪輯問題段落與課後 AI 助教問答。金鑰僅儲存在這台手機本機中，永久有效且不會外傳。
       </p>
       <div class="space-y-2">
         <label class="block text-xs font-bold text-[#1E242B]">Gemini API Key</label>
@@ -375,7 +444,7 @@
   <script>
     const STORAGE_KEY = 'violin_practice_lessons_v2';
     const API_STORAGE_KEY = 'violin_gemini_api_key';
-    const APP_VERSION = 'v2.4 (2026.12.08)';
+    const APP_VERSION = 'v2.5 (2026.12.08)';
     const GEMINI_MODELS = [
       'gemini-4-hydrogen',
       'gemini-3.8-flash',
@@ -392,6 +461,14 @@
     let dbInstance = null;
     let currentObjectUrl = null;
     let cachedGeminiUpload = null;
+
+    // Live Recording state
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let recordingStream = null;
+    let recordingTimerInterval = null;
+    let recordingSeconds = 0;
+    let wakeLockSentinel = null;
 
     let state = {
       currentLessonId: 'lesson_demo',
@@ -456,7 +533,8 @@
               count: 0,
               days: [false, false, false, false, false, false, false]
             }
-          ]
+          ],
+          chatHistory: []
         }
       ]
     };
@@ -594,7 +672,7 @@
       video.load();
       wrapper.classList.add('hidden');
       if (badge) badge.classList.add('hidden');
-      nameEl.textContent = '支援影片 (.mov/.mp4) 或純錄音 (.m4a/.mp3)';
+      nameEl.textContent = '支援一鍵現場錄音或匯入影音';
 
       try {
         const record = await dbGet(STORE_MEDIA, lessonId);
@@ -668,7 +746,9 @@
     }
 
     function getCurrentLesson() {
-      return state.lessons.find(l => l.id === state.currentLessonId) || state.lessons[0];
+      const lesson = state.lessons.find(l => l.id === state.currentLessonId) || state.lessons[0];
+      if (!Array.isArray(lesson.chatHistory)) lesson.chatHistory = [];
+      return lesson;
     }
 
     function formatRedBold(text) {
@@ -676,7 +756,8 @@
       const escaped = text
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+        .replace(/>/g, '&gt;')
+        .replace(/\n/g, '<br/>');
       return escaped.replace(/\*\*(.+?)\*\*/g, '<span class="red-alert-text">$1</span>');
     }
 
@@ -742,6 +823,11 @@
     }
 
     async function switchLesson(id) {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        alert('目前正在現場錄音中，請先按「⏹️ 停止並儲存」再切換堂課。');
+        document.getElementById('lessonSelect').value = state.currentLessonId;
+        return;
+      }
       state.currentLessonId = id;
       activeClip = null;
       saveState();
@@ -750,6 +836,10 @@
     }
 
     async function createNewLesson() {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        alert('目前正在現場錄音中，請先按「⏹️ 停止並儲存」再建立新堂課。');
+        return;
+      }
       const today = new Date().toISOString().slice(0, 10);
       const num = state.lessons.length + 1;
       const title = prompt('請輸入新堂課名稱：', `${today} 第 ${num} 堂課`);
@@ -760,7 +850,8 @@
         date: today,
         clips: [],
         notes: { intonation: [], bowing: [], fingering: [], homework: [] },
-        checklist: []
+        checklist: [],
+        chatHistory: []
       };
       state.lessons.unshift(newLesson);
       state.currentLessonId = newLesson.id;
@@ -768,6 +859,134 @@
       saveState();
       renderAll();
       await restoreLessonMedia(newLesson.id);
+    }
+
+    // --- Live One-Tap Classroom Recording ---
+    async function requestScreenWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+        }
+      } catch (e) {
+        console.warn('WakeLock unavailable:', e);
+      }
+    }
+
+    function releaseScreenWakeLock() {
+      if (wakeLockSentinel) {
+        wakeLockSentinel.release().catch(() => {});
+        wakeLockSentinel = null;
+      }
+    }
+
+    async function toggleLiveRecording() {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        stopLiveRecording();
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert('此瀏覽器環境不支援網頁直接錄音，請改用 iPhone 內建「語音備忘錄」錄音後點「🎬 匯入」。');
+        return;
+      }
+
+      try {
+        recordingStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recordedChunks = [];
+
+        let mimeType = '';
+        if (typeof MediaRecorder !== 'undefined') {
+          if (MediaRecorder.isTypeSupported('audio/mp4')) {
+            mimeType = 'audio/mp4';
+          } else if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+            mimeType = 'audio/webm;codecs=opus';
+          } else if (MediaRecorder.isTypeSupported('audio/webm')) {
+            mimeType = 'audio/webm';
+          }
+        }
+
+        mediaRecorder = mimeType
+          ? new MediaRecorder(recordingStream, { mimeType })
+          : new MediaRecorder(recordingStream);
+
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) {
+            recordedChunks.push(e.data);
+          }
+        };
+
+        mediaRecorder.onstop = async () => {
+          clearInterval(recordingTimerInterval);
+          releaseScreenWakeLock();
+          if (recordingStream) {
+            recordingStream.getTracks().forEach(track => track.stop());
+            recordingStream = null;
+          }
+
+          document.getElementById('liveRecordBanner').classList.add('hidden');
+          const btn = document.getElementById('recordToggleBtn');
+          btn.className = 'px-2.5 py-1.5 rounded-full text-xs font-bold bg-[#FFF1F2] text-[#D32F2F] border border-[#FECDD3] inline-flex items-center gap-1 shadow-xs';
+          document.getElementById('recordBtnIcon').textContent = '🎙️';
+          document.getElementById('recordBtnText').textContent = '現場錄音';
+
+          const finalMime = mediaRecorder.mimeType || mimeType || 'audio/mp4';
+          const ext = finalMime.includes('webm') ? 'webm' : 'm4a';
+          const blob = new Blob(recordedChunks, { type: finalMime });
+
+          if (blob.size < 1024) {
+            alert('錄音時間過短，未產生有效音檔。');
+            return;
+          }
+
+          const lesson = getCurrentLesson();
+          const safeTitle = (lesson.title || '課堂錄音').replace(/[\\/:*?"<>|]/g, '_');
+          const fileName = `${safeTitle}_${new Date().toTimeString().slice(0, 5).replace(':', '')}.${ext}`;
+          const recordedFile = new File([blob], fileName, { type: finalMime, lastModified: Date.now() });
+
+          currentUploadedFile = recordedFile;
+          cachedGeminiUpload = null;
+
+          if (currentObjectUrl) {
+            URL.revokeObjectURL(currentObjectUrl);
+          }
+          currentObjectUrl = URL.createObjectURL(recordedFile);
+
+          const video = document.getElementById('lessonVideo');
+          video.src = currentObjectUrl;
+          video.playbackRate = playbackSpeed;
+          document.getElementById('playerWrapper').classList.remove('hidden');
+          document.getElementById('mediaFileName').textContent = `已錄製：${fileName} (${formatBytes(recordedFile.size)})`;
+
+          await saveMediaToDb(lesson.id, recordedFile);
+          alert(`🎙️ 課堂錄音已儲存（時長 ${formatTime(recordingSeconds)}）！現在可直接點擊「✨ AI 自動分析老師講評並剪輯問題段落」。`);
+        };
+
+        mediaRecorder.start(1000);
+        recordingSeconds = 0;
+        document.getElementById('recordTimerText').textContent = '00:00';
+        document.getElementById('liveRecordBanner').classList.remove('hidden');
+
+        const btn = document.getElementById('recordToggleBtn');
+        btn.className = 'px-2.5 py-1.5 rounded-full text-xs font-bold bg-[#D32F2F] text-white inline-flex items-center gap-1 shadow-xs';
+        document.getElementById('recordBtnIcon').textContent = '⏹️';
+        document.getElementById('recordBtnText').textContent = '停止錄音';
+
+        await requestScreenWakeLock();
+
+        recordingTimerInterval = setInterval(() => {
+          recordingSeconds++;
+          document.getElementById('recordTimerText').textContent = formatTime(recordingSeconds);
+        }, 1000);
+      } catch (err) {
+        console.error('Microphone error:', err);
+        alert('無法啟動麥克風錄音（請確認已在 Safari 允許麥克風權限）：' + err.message);
+      }
+    }
+
+    function stopLiveRecording() {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+      }
     }
 
     async function clearCurrentLessonMedia() {
@@ -838,7 +1057,7 @@
       if (!clip) return;
 
       if (!videoEl.src) {
-        alert('請先點擊上方「🎬 匯入影音」選取本堂課的影片或錄音檔（匯入一次即會永久保存在本機資料庫），即可自動跳轉播放！');
+        alert('請先點擊上方「🎙️ 現場錄音」或「🎬 匯入」選取本堂課影音（匯入一次即會永久保存在本機資料庫），即可自動跳轉播放！');
         return;
       }
 
@@ -1030,7 +1249,7 @@
       let mimeType = file.type;
       if (!mimeType) {
         const ext = (file.name.split('.').pop() || '').toLowerCase();
-        const map = { mov: 'video/quicktime', mp4: 'video/mp4', m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav' };
+        const map = { mov: 'video/quicktime', mp4: 'video/mp4', m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', webm: 'audio/webm' };
         mimeType = map[ext] || 'audio/mp4';
       }
 
@@ -1102,7 +1321,7 @@
         return;
       }
       if (!currentUploadedFile) {
-        alert('請先點擊「🎬 匯入影音」選取一段上課影片或錄音檔！');
+        alert('請先點擊「🎙️ 現場錄音」或「🎬 匯入」選取一段上課影片或錄音檔！');
         return;
       }
 
@@ -1203,6 +1422,137 @@
         btn.disabled = false;
         btn.classList.remove('opacity-60');
       }
+    }
+
+    // --- Post-Class AI Tutor Q&A ---
+    function askQuickQuestion(text) {
+      document.getElementById('aiQuestionInput').value = text;
+      sendLessonQuestion();
+    }
+
+    function clearLessonChat() {
+      const lesson = getCurrentLesson();
+      if (lesson.chatHistory.length === 0) return;
+      if (!confirm('確定要清除本堂課的 AI 助教對話紀錄嗎？')) return;
+      lesson.chatHistory = [];
+      saveState();
+      renderChatHistory();
+    }
+
+    async function sendLessonQuestion() {
+      const apiKey = localStorage.getItem(API_STORAGE_KEY);
+      if (!apiKey) {
+        openApiModal();
+        return;
+      }
+
+      const inp = document.getElementById('aiQuestionInput');
+      const question = inp.value.trim();
+      if (!question) return;
+
+      const lesson = getCurrentLesson();
+      inp.value = '';
+      lesson.chatHistory.push({ role: 'user', text: question });
+      lesson.chatHistory.push({ role: 'ai', text: '⏳ 正在結合本堂課筆記與錄音內容思考回覆中...', isPending: true });
+      renderChatHistory();
+
+      const btn = document.getElementById('sendQaBtn');
+      btn.disabled = true;
+      btn.classList.add('opacity-60');
+
+      try {
+        const lessonContext = JSON.stringify({
+          lessonTitle: lesson.title,
+          clips: lesson.clips,
+          notes: lesson.notes,
+          checklist: lesson.checklist.map(c => c.text)
+        });
+
+        const recentTurns = lesson.chatHistory
+          .filter(m => !m.isPending)
+          .slice(-6)
+          .map(m => `${m.role === 'user' ? '家長/學生提問' : '小提琴 AI 助教回答'}：${m.text}`)
+          .join('\n');
+
+        const systemPrompt = `你是一位親切、專業的小提琴陪練 AI 助教，正在協助台灣的家長與學童回家複習小提琴課堂內容。
+請根據以下這堂課的「問題剪輯時間軸、老師課堂重點筆記、回家練習清單」（若有附上課堂音檔/影片也請一併參考），回答使用者的提問。
+回答原則：
+1. 直接針對本堂課的實際曲目、小節數與老師指出的問題回答，具體可執行。
+2. 最關鍵的動作要領或容易出錯的提醒，請用 **雙星號** 包起來（系統會自動顯示為紅字粗體）。
+3. 語氣溫暖鼓勵，條理清晰，篇幅精簡扼要（約 120～250 字內）。
+
+【本堂課整理資料】：
+${lessonContext}
+
+【近期對話紀錄】：
+${recentTurns}
+
+請直接回覆最後一則「家長/學生提問」：`;
+
+        const parts = [];
+        // Attach audio/video file if already uploaded or small enough to attach via cached URI
+        if (currentUploadedFile) {
+          try {
+            const uploadedFile = await uploadFileToGemini(currentUploadedFile, apiKey, lesson.id);
+            parts.push({ fileData: { mimeType: uploadedFile.mimeType, fileUri: uploadedFile.uri } });
+          } catch (uploadErr) {
+            console.warn('QA media attach skipped, using text notes context:', uploadErr);
+          }
+        }
+        parts.push({ text: systemPrompt });
+
+        const data = await callGeminiWithFallback(apiKey, {
+          contents: [{ parts }],
+          generationConfig: { temperature: 0.4 }
+        });
+
+        const answerText = data.candidates?.[0]?.content?.parts?.[0]?.text || '抱歉，暫時無法產生回覆，請稍後再試一次。';
+        lesson.chatHistory = lesson.chatHistory.filter(m => !m.isPending);
+        lesson.chatHistory.push({ role: 'ai', text: answerText.trim() });
+        saveState();
+        renderChatHistory();
+      } catch (err) {
+        lesson.chatHistory = lesson.chatHistory.filter(m => !m.isPending);
+        lesson.chatHistory.push({ role: 'ai', text: `⚠️ 回覆失敗：${err.message}` });
+        renderChatHistory();
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('opacity-60');
+      }
+    }
+
+    function renderChatHistory() {
+      const lesson = getCurrentLesson();
+      const box = document.getElementById('aiChatMessages');
+      if (!box) return;
+
+      if (!lesson.chatHistory || lesson.chatHistory.length === 0) {
+        box.innerHTML = `
+          <div class="p-3 rounded-xl bg-[#FAF8F5] border border-dashed border-[#E6E0D6] text-xs text-[#5C6672] text-center">
+            點上方快速提問按鈕，或在下方輸入練琴疑問（支援 iPhone 鍵盤語音輸入 🎤）
+          </div>`;
+        return;
+      }
+
+      box.innerHTML = lesson.chatHistory.map(msg => {
+        if (msg.role === 'user') {
+          return `
+            <div class="flex justify-end">
+              <div class="max-w-[85%] px-3 py-2 rounded-2xl rounded-tr-xs bg-[#8B2635] text-white text-xs leading-relaxed">
+                ${formatRedBold(msg.text)}
+              </div>
+            </div>`;
+        } else {
+          return `
+            <div class="flex justify-start">
+              <div class="max-w-[92%] px-3 py-2.5 rounded-2xl rounded-tl-xs bg-[#FAF8F5] border border-[#E6E0D6] text-[#1E242B] text-xs leading-relaxed">
+                ${formatRedBold(msg.text)}
+              </div>
+            </div>`;
+        }
+      }).join('');
+
+      box.scrollTop = box.scrollHeight;
     }
 
     function openPasteNoteModal() {
@@ -1378,6 +1728,7 @@
       ).join('');
 
       renderClips();
+      renderChatHistory();
       renderNotes();
       renderChecklist();
     }
@@ -1391,7 +1742,7 @@
         container.innerHTML = `
           <div class="card-paper p-6 text-center space-y-1">
             <p class="text-sm font-bold text-[#1E242B]">尚無問題段落剪輯</p>
-            <p class="text-xs text-[#5C6672]">匯入上課影片或錄音並點擊「✨ AI 自動分析」，即可自動切出老師糾正的片段並永久保存</p>
+            <p class="text-xs text-[#5C6672]">點擊「🎙️ 現場錄音」或「🎬 匯入」並按「✨ AI 自動分析」，即可自動切出老師糾正的片段並永久保存</p>
           </div>`;
         return;
       }
