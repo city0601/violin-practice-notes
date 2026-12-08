@@ -100,11 +100,11 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="serif-title text-base font-bold tracking-tight text-[#1E242B] truncate">練琴筆記</h1>
-            <span id="headerVersionBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#E6E0D6]/70 text-[#5C6672] shrink-0">v2.3</span>
+            <span id="headerVersionBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#E6E0D6]/70 text-[#5C6672] shrink-0">v2.4</span>
           </div>
           <div class="flex items-center gap-1.5">
-            <select id="lessonSelect" onchange="switchLesson(this.value)" class="text-xs font-medium text-[#8B2635] bg-transparent border-none p-0 pr-4 focus:outline-none truncate max-w-[175px]"></select>
-            <button onclick="createNewLesson()" class="text-[11px] px-1.5 py-0.5 rounded bg-[#F7ECEE] text-[#8B2635] font-semibold">+ 新堂課</button>
+            <select id="lessonSelect" onchange="switchLesson(this.value)" class="text-xs font-medium text-[#8B2635] bg-transparent border-none p-0 pr-4 focus:outline-none truncate max-w-[165px]"></select>
+            <button onclick="createNewLesson()" class="text-[11px] px-1.5 py-0.5 rounded bg-[#F7ECEE] text-[#8B2635] font-semibold shrink-0">+ 新堂課</button>
           </div>
         </div>
       </div>
@@ -126,8 +126,11 @@
       <div class="card-paper p-3.5 space-y-3">
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
-            <h2 class="text-sm font-bold text-[#1E242B]">上課錄影 / 錄音播放器</h2>
-            <p id="mediaFileName" class="text-xs text-[#5C6672] truncate max-w-[200px]">支援影片 (.mov/.mp4) 或純錄音 (.m4a/.mp3)</p>
+            <div class="flex items-center gap-1.5">
+              <h2 class="text-sm font-bold text-[#1E242B]">上課錄影 / 錄音播放器</h2>
+              <span id="dbSavedBadge" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">💾 已離線保存</span>
+            </div>
+            <p id="mediaFileName" class="text-xs text-[#5C6672] truncate max-w-[215px]">支援影片 (.mov/.mp4) 或純錄音 (.m4a/.mp3)</p>
           </div>
           <label class="btn-burgundy px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1 shadow-xs shrink-0">
             <span>🎬 匯入影音</span>
@@ -160,9 +163,9 @@
             <span>✨ AI 自動分析老師講評並剪輯問題段落</span>
           </button>
           <div id="aiProgressBox" class="hidden mt-2.5 p-3 rounded-xl bg-[#F7ECEE] border border-[#E5C6CB] text-xs text-[#8B2635] space-y-1.5">
-            <div class="flex items-center justify-between font-bold">
-              <span id="aiProgressText">正在上傳影音至 Gemini AI 聽辨老師講評...</span>
-              <span id="aiProgressPct">...</span>
+            <div class="flex items-center justify-between gap-2 font-bold">
+              <span id="aiProgressText" class="leading-snug">正在上傳影音至 Gemini AI 聽辨老師講評...</span>
+              <span id="aiProgressPct" class="shrink-0">...</span>
             </div>
             <div class="w-full bg-white/70 rounded-full h-1.5 overflow-hidden">
               <div id="aiProgressBar" class="bg-[#8B2635] h-1.5 rounded-full transition-all duration-300" style="width: 30%"></div>
@@ -225,7 +228,7 @@
       <div class="card-paper p-4 space-y-3">
         <h2 class="serif-title text-base font-bold text-[#1E242B]">👨‍👩‍👧‍👦 家庭成員交接與備份</h2>
         <p class="text-xs text-[#5C6672] leading-relaxed">
-          家長在教室用手機錄影或錄音並完成 AI 剪輯後，可匯出「單堂課交接檔」透過 <strong>AirDrop 或 LINE</strong> 傳給孩子的練琴 iPad；孩子匯入檔案並選取影音，即可直接看問題段落練琴。
+          家長在教室用手機錄影或錄音並完成 AI 剪輯後，可匯出「單堂課交接檔」透過 <strong>AirDrop、LINE 或 Google 雲端硬碟</strong> 傳給孩子的練琴 iPad；孩子匯入檔案並選取影音，即可永久保存在 iPad 離線資料庫中。
         </p>
 
         <div class="grid grid-cols-1 gap-2.5 pt-1">
@@ -244,15 +247,34 @@
         </div>
       </div>
 
+      <!-- IndexedDB Storage Management Card -->
+      <div class="card-paper p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold text-[#1E242B]">🗄️ 本機離線影音資料庫 (IndexedDB)</h3>
+          <span id="storageUsageText" class="text-[11px] font-mono font-semibold text-[#5C6672]">計算中...</span>
+        </div>
+        <p class="text-xs text-[#5C6672] leading-relaxed">
+          匯入的錄音或影片會自動儲存在這台手機的瀏覽器專屬空間中，重開網頁免重新選檔。若舊堂課已練熟，可單獨清除該堂影音釋放手機空間（文字筆記與檢核表會完整保留）。
+        </p>
+        <div class="flex gap-2">
+          <button onclick="clearCurrentLessonMedia()" class="flex-1 py-2 px-3 rounded-xl border border-[#E6E0D6] bg-[#FAF8F5] text-[#1E242B] font-semibold text-xs">
+            🧹 清除「本堂課」暫存影音
+          </button>
+          <button onclick="deleteCurrentLesson()" class="py-2 px-3 rounded-xl border border-red-200 bg-red-50 text-[#D32F2F] font-semibold text-xs">
+            🗑️ 刪除整堂課
+          </button>
+        </div>
+      </div>
+
       <div class="card-paper p-4 space-y-2">
         <div class="flex items-center justify-between">
           <h3 class="text-xs font-bold text-[#1E242B]">📱 iPhone / iPad 桌面安裝與使用小提醒</h3>
-          <span id="fullVersionLabel" class="text-[11px] font-mono font-semibold text-[#8B2635] bg-[#F7ECEE] px-2 py-0.5 rounded-full">v2.3 (2026.12.07-2)</span>
+          <span id="fullVersionLabel" class="text-[11px] font-mono font-semibold text-[#8B2635] bg-[#F7ECEE] px-2 py-0.5 rounded-full">v2.4 (2026.12.08)</span>
         </div>
         <ul class="text-xs text-[#5C6672] space-y-1.5 list-disc pl-4">
-          <li>用 <strong>Safari</strong> 開啟此網址，點底部中央 <strong>「分享（⬆️）」→「加入主畫面」</strong>，即可顯示專屬小提琴圖示全螢幕使用。</li>
-          <li>全家人只需共用一組免費 Gemini API Key，點右上角 <strong>「⚙️ API Key」</strong> 貼上一次即可永久記憶在裝置中。</li>
-          <li>使用純錄音檔（如 iPhone 語音備忘錄儲存到檔案的 `.m4a`）上傳與 AI 聽辨速度最快，整堂 50 分鐘課程也能輕鬆分析。</li>
+          <li>請固定從桌面<strong>「練琴筆記」小提琴圖示</strong>開啟（勿從 LINE 內建視窗開啟），所有錄音、影片與紀錄才會永久留存。</li>
+          <li>遇到晚上尖峰時段模型忙碌時，程式會自動倒數 5 秒並輪流切換 <strong>Gemini 4 Hydrogen / 3.8 Flash / 3.5 Flash-Lite / 4 Neon</strong> 重試，無需手動重新上傳。</li>
+          <li>使用純錄音檔（`.m4a`）上傳、離線儲存與 AI 聽辨速度最快，佔用手機空間不到影片的十分之一。</li>
         </ul>
       </div>
     </section>
@@ -289,16 +311,16 @@
         <button onclick="closeModal('apiModal')" class="text-[#5C6672] text-lg font-bold px-2">✕</button>
       </div>
       <p class="text-xs text-[#5C6672] leading-relaxed">
-        貼上免費的 Gemini API Key 後，即可使用 <strong>Gemini 4 Hydrogen</strong> 進行「AI 自動分析老師講評並剪輯問題段落」。金鑰僅儲存在這台手機的瀏覽器中，不會外傳。
+        貼上你的 Gemini API Key（支援新版 <code>AQ.</code> 與 <code>AIzaSy</code> 金鑰）後，即可使用 <strong>Gemini 4</strong> 自動聽辨老師講評並剪輯問題段落。金鑰僅儲存在這台手機本機中，永久有效且不會外傳。
       </p>
       <div class="space-y-2">
         <label class="block text-xs font-bold text-[#1E242B]">Gemini API Key</label>
         <div class="flex gap-2">
-          <input id="apiKeyInput" type="password" placeholder="AIzaSy..." class="flex-1 text-xs px-3 py-2.5 rounded-xl border border-[#E6E0D6] bg-[#FAF8F5] focus:outline-none focus:border-[#8B2635]" />
+          <input id="apiKeyInput" type="password" placeholder="AQ. 或 AIzaSy..." class="flex-1 text-xs px-3 py-2.5 rounded-xl border border-[#E6E0D6] bg-[#FAF8F5] focus:outline-none focus:border-[#8B2635]" />
           <button onclick="toggleApiVisibility()" class="px-3 py-2 rounded-xl border border-[#E6E0D6] text-xs">👁️</button>
         </div>
-        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="inline-block text-xs text-[#8B2635] underline font-medium">
-          👉 前往 Google AI Studio 免費取得 API Key
+        <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener" class="inline-block text-xs text-[#8B2635] underline font-medium">
+          👉 前往 Google Cloud 憑證頁面管理 API 金鑰
         </a>
       </div>
       <div class="flex gap-2 pt-2">
@@ -353,15 +375,30 @@
   <script>
     const STORAGE_KEY = 'violin_practice_lessons_v2';
     const API_STORAGE_KEY = 'violin_gemini_api_key';
-    const APP_VERSION = 'v2.3 (2026.12.07-2)';
-    const GEMINI_MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+    const APP_VERSION = 'v2.4 (2026.12.08)';
+    const GEMINI_MODELS = [
+      'gemini-4-hydrogen',
+      'gemini-3.8-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-4-neon'
+    ];
+
+    // IndexedDB configuration for persistent offline media & state storage
+    const DB_NAME = 'ViolinPracticeDB_v1';
+    const DB_VERSION = 1;
+    const STORE_STATE = 'app_state';
+    const STORE_MEDIA = 'lesson_media';
+
+    let dbInstance = null;
+    let currentObjectUrl = null;
+    let cachedGeminiUpload = null;
 
     let state = {
       currentLessonId: 'lesson_demo',
       lessons: [
         {
           id: 'lesson_demo',
-          title: '範例課堂（可匯入影音覆蓋）',
+          title: '範例課堂（可點 + 新堂課建立）',
           date: new Date().toISOString().slice(0, 10),
           clips: [
             {
@@ -431,32 +468,203 @@
     let manualInSec = 0;
     let manualOutSec = 15;
 
-    function loadState() {
+    // --- IndexedDB Helper Functions ---
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        if (dbInstance) {
+          resolve(dbInstance);
+          return;
+        }
+        if (!window.indexedDB) {
+          reject(new Error('瀏覽器不支援 IndexedDB'));
+          return;
+        }
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_STATE)) {
+            db.createObjectStore(STORE_STATE, { keyPath: 'key' });
+          }
+          if (!db.objectStoreNames.contains(STORE_MEDIA)) {
+            db.createObjectStore(STORE_MEDIA, { keyPath: 'lessonId' });
+          }
+        };
+        req.onsuccess = (e) => {
+          dbInstance = e.target.result;
+          resolve(dbInstance);
+        };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    async function dbGet(storeName, key) {
+      const db = await openDatabase();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const store = tx.objectStore(storeName);
+        const req = store.get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbPut(storeName, value) {
+      const db = await openDatabase();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        const req = store.put(value);
+        req.onsuccess = () => resolve(true);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbDelete(storeName, key) {
+      const db = await openDatabase();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        const req = store.delete(key);
+        req.onsuccess = () => resolve(true);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbGetAllMediaMeta() {
       try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed && Array.isArray(parsed.lessons) && parsed.lessons.length > 0) {
-            state = parsed;
+        const db = await openDatabase();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_MEDIA, 'readonly');
+          const store = tx.objectStore(STORE_MEDIA);
+          const req = store.getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes <= 0) return '0 MB';
+      const mb = bytes / (1024 * 1024);
+      if (mb < 1) return `${(bytes / 1024).toFixed(0)} KB`;
+      return `${mb.toFixed(1)} MB`;
+    }
+
+    async function updateStorageStats() {
+      const el = document.getElementById('storageUsageText');
+      if (!el) return;
+      const all = await dbGetAllMediaMeta();
+      const totalBytes = all.reduce((sum, item) => sum + (item.size || (item.file && item.file.size) || 0), 0);
+      el.textContent = `已存 ${all.length} 堂影音（共 ${formatBytes(totalBytes)}）`;
+    }
+
+    async function saveMediaToDb(lessonId, file) {
+      try {
+        await dbPut(STORE_MEDIA, {
+          lessonId,
+          file,
+          name: file.name,
+          type: file.type,
+          size: file.size,
+          updatedAt: Date.now()
+        });
+        const badge = document.getElementById('dbSavedBadge');
+        if (badge) badge.classList.remove('hidden');
+        updateStorageStats();
+      } catch (e) {
+        console.warn('IndexedDB media save failed:', e);
+        alert('提醒：此影音檔過大，瀏覽器本機硬碟空間不足以離線保存，但仍可正常進行本次 AI 分析。');
+      }
+    }
+
+    async function restoreLessonMedia(lessonId) {
+      const video = document.getElementById('lessonVideo');
+      const wrapper = document.getElementById('playerWrapper');
+      const nameEl = document.getElementById('mediaFileName');
+      const badge = document.getElementById('dbSavedBadge');
+
+      if (currentObjectUrl) {
+        URL.revokeObjectURL(currentObjectUrl);
+        currentObjectUrl = null;
+      }
+      currentUploadedFile = null;
+      video.removeAttribute('src');
+      video.load();
+      wrapper.classList.add('hidden');
+      if (badge) badge.classList.add('hidden');
+      nameEl.textContent = '支援影片 (.mov/.mp4) 或純錄音 (.m4a/.mp3)';
+
+      try {
+        const record = await dbGet(STORE_MEDIA, lessonId);
+        if (record && record.file) {
+          currentUploadedFile = record.file;
+          currentObjectUrl = URL.createObjectURL(record.file);
+          video.src = currentObjectUrl;
+          video.playbackRate = playbackSpeed;
+          wrapper.classList.remove('hidden');
+          if (badge) badge.classList.remove('hidden');
+          const sizeStr = formatBytes(record.size || record.file.size);
+          nameEl.textContent = `已離線載入：${record.name || record.file.name} (${sizeStr})`;
+        }
+      } catch (e) {
+        console.warn('Restore media from IndexedDB failed:', e);
+      }
+    }
+
+    async function loadState() {
+      try {
+        if (navigator.storage && navigator.storage.persist) {
+          navigator.storage.persist().catch(() => {});
+        }
+
+        let loadedFromDb = null;
+        try {
+          const dbRecord = await dbGet(STORE_STATE, 'main');
+          if (dbRecord && dbRecord.data) {
+            loadedFromDb = dbRecord.data;
+          }
+        } catch (e) {
+          console.warn('IndexedDB state read fallback to localStorage:', e);
+        }
+
+        if (loadedFromDb && Array.isArray(loadedFromDb.lessons) && loadedFromDb.lessons.length > 0) {
+          state = loadedFromDb;
+        } else {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && Array.isArray(parsed.lessons) && parsed.lessons.length > 0) {
+              state = parsed;
+              dbPut(STORE_STATE, { key: 'main', data: state }).catch(() => {});
+            }
           }
         }
       } catch (e) {
         console.error('Load state failed', e);
       }
+
       const hb = document.getElementById('headerVersionBadge');
       if (hb) hb.textContent = APP_VERSION.split(' ')[0];
       const fl = document.getElementById('fullVersionLabel');
       if (fl) fl.textContent = APP_VERSION;
+
       updateApiDot();
       renderAll();
+      await restoreLessonMedia(state.currentLessonId);
+      await updateStorageStats();
     }
 
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
-        console.error('Save state failed', e);
+        console.warn('localStorage save warning:', e);
       }
+      dbPut(STORE_STATE, { key: 'main', data: state }).catch((e) => {
+        console.warn('IndexedDB state save warning:', e);
+      });
     }
 
     function getCurrentLesson() {
@@ -491,6 +699,9 @@
           navBtn.classList.add('text-[#5C6672]', 'font-medium');
         }
       });
+      if (tabName === 'sync') {
+        updateStorageStats();
+      }
     }
 
     function openApiModal() {
@@ -530,14 +741,15 @@
       dot.className = hasKey ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-amber-500';
     }
 
-    function switchLesson(id) {
+    async function switchLesson(id) {
       state.currentLessonId = id;
       activeClip = null;
       saveState();
       renderAll();
+      await restoreLessonMedia(id);
     }
 
-    function createNewLesson() {
+    async function createNewLesson() {
       const today = new Date().toISOString().slice(0, 10);
       const num = state.lessons.length + 1;
       const title = prompt('請輸入新堂課名稱：', `${today} 第 ${num} 堂課`);
@@ -555,18 +767,54 @@
       activeClip = null;
       saveState();
       renderAll();
+      await restoreLessonMedia(newLesson.id);
     }
 
-    function handleMediaUpload(event) {
+    async function clearCurrentLessonMedia() {
+      const lesson = getCurrentLesson();
+      if (!confirm(`確定要清除「${lesson.title}」保存在本機的錄音/影片檔嗎？（問題剪輯時間軸、紅字筆記與檢核表都會保留）`)) return;
+      await dbDelete(STORE_MEDIA, lesson.id).catch(() => {});
+      await restoreLessonMedia(lesson.id);
+      await updateStorageStats();
+      alert('已清除本堂課影音並釋放空間！');
+    }
+
+    async function deleteCurrentLesson() {
+      if (state.lessons.length <= 1) {
+        alert('至少需保留一堂課，無法刪除最後一筆課程。');
+        return;
+      }
+      const lesson = getCurrentLesson();
+      if (!confirm(`確定要完整刪除「${lesson.title}」及其所有筆記與影音嗎？`)) return;
+      await dbDelete(STORE_MEDIA, lesson.id).catch(() => {});
+      state.lessons = state.lessons.filter(l => l.id !== lesson.id);
+      state.currentLessonId = state.lessons[0].id;
+      activeClip = null;
+      saveState();
+      renderAll();
+      await restoreLessonMedia(state.currentLessonId);
+      await updateStorageStats();
+    }
+
+    async function handleMediaUpload(event) {
       const file = event.target.files[0];
       if (!file) return;
       currentUploadedFile = file;
-      const url = URL.createObjectURL(file);
+      cachedGeminiUpload = null;
+
+      if (currentObjectUrl) {
+        URL.revokeObjectURL(currentObjectUrl);
+      }
+      currentObjectUrl = URL.createObjectURL(file);
+
       const video = document.getElementById('lessonVideo');
-      video.src = url;
+      video.src = currentObjectUrl;
       video.playbackRate = playbackSpeed;
       document.getElementById('playerWrapper').classList.remove('hidden');
-      document.getElementById('mediaFileName').textContent = `已載入：${file.name}`;
+      document.getElementById('mediaFileName').textContent = `已載入：${file.name} (${formatBytes(file.size)})`;
+
+      const lesson = getCurrentLesson();
+      await saveMediaToDb(lesson.id, file);
     }
 
     const videoEl = document.getElementById('lessonVideo');
@@ -590,7 +838,7 @@
       if (!clip) return;
 
       if (!videoEl.src) {
-        alert('請先點擊上方「🎬 匯入影音」選取本堂課的影片或錄音檔，即可自動跳轉到此秒數播放！');
+        alert('請先點擊上方「🎬 匯入影音」選取本堂課的影片或錄音檔（匯入一次即會永久保存在本機資料庫），即可自動跳轉播放！');
         return;
       }
 
@@ -701,35 +949,84 @@
       document.getElementById('aiProgressBar').style.width = `${pct}%`;
     }
 
-    async function callGeminiWithFallback(apiKey, payload, onSwitchModel = null) {
-      let lastError = null;
-      for (let i = 0; i < GEMINI_MODELS.length; i++) {
-        const model = GEMINI_MODELS[i];
-        if (i > 0 && typeof onSwitchModel === 'function') {
-          onSwitchModel(model);
-        }
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        if (res.ok) {
-          return await res.json();
-        }
-        const errData = await res.json().catch(() => ({}));
-        const errMsg = errData.error?.message || `模型 ${model} 呼叫失敗 (${res.status})`;
-        lastError = new Error(errMsg);
-        const isTransientOrFallbackable =
-          [404, 429, 500, 502, 503, 504].includes(res.status) ||
-          /high demand|overloaded|unavailable|quota|rate limit/i.test(errMsg);
-        if (!isTransientOrFallbackable) {
-          throw lastError;
-        }
+    async function sleepWithCountdown(seconds, nextModelName, basePct) {
+      for (let sec = seconds; sec > 0; sec--) {
+        setAiProgress(
+          true,
+          `步驟 2/3：尖峰流量滿載，${sec} 秒後自動切換 ${nextModelName} 重試...`,
+          basePct
+        );
+        await new Promise(r => setTimeout(r, 1000));
       }
-      throw lastError || new Error('AI 分析失敗，請檢查 API Key 或網路狀態。');
     }
 
-    async function uploadFileToGemini(file, apiKey) {
+    async function callGeminiWithFallback(apiKey, payload, onStatusUpdate = null) {
+      let lastError = null;
+      const maxRounds = 2;
+
+      for (let round = 1; round <= maxRounds; round++) {
+        for (let i = 0; i < GEMINI_MODELS.length; i++) {
+          const model = GEMINI_MODELS[i];
+          if (typeof onStatusUpdate === 'function') {
+            if (round === 1 && i === 0) {
+              onStatusUpdate(`步驟 2/3：${model} 正在聽辨老師喊停與糾正的時間軸...`, 65);
+            } else {
+              onStatusUpdate(`步驟 2/3：正在使用備援模型 ${model}（第 ${round} 輪）分析...`, Math.min(88, 65 + i * 5 + (round - 1) * 8));
+            }
+          }
+
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey
+            },
+            body: JSON.stringify(payload)
+          });
+
+          if (res.ok) {
+            return await res.json();
+          }
+
+          const errData = await res.json().catch(() => ({}));
+          const errMsg = errData.error?.message || `模型 ${model} 呼叫失敗 (${res.status})`;
+          lastError = new Error(errMsg);
+
+          const isTransientOrFallbackable =
+            [404, 429, 500, 502, 503, 504].includes(res.status) ||
+            /high demand|overloaded|unavailable|quota|rate limit/i.test(errMsg);
+
+          if (!isTransientOrFallbackable) {
+            throw lastError;
+          }
+
+          const hasMoreAttempts = !(round === maxRounds && i === GEMINI_MODELS.length - 1);
+          if (hasMoreAttempts && res.status !== 404) {
+            const nextModel = GEMINI_MODELS[(i + 1) % GEMINI_MODELS.length];
+            const pct = Math.min(86, 66 + i * 5 + (round - 1) * 8);
+            await sleepWithCountdown(5, nextModel, pct);
+          }
+        }
+      }
+      throw lastError || new Error('目前 Google 尖峰流量極高，請稍候 1 分鐘再按一次分析（影音已快取無需重傳）。');
+    }
+
+    async function uploadFileToGemini(file, apiKey, lessonId) {
+      if (
+        cachedGeminiUpload &&
+        cachedGeminiUpload.lessonId === lessonId &&
+        cachedGeminiUpload.name === file.name &&
+        cachedGeminiUpload.size === file.size &&
+        cachedGeminiUpload.lastModified === file.lastModified &&
+        Date.now() < cachedGeminiUpload.expiresAt
+      ) {
+        setAiProgress(true, '步驟 1/3：偵測到已上傳快取，直接進入 AI 分析...', 55);
+        return {
+          uri: cachedGeminiUpload.uri,
+          mimeType: cachedGeminiUpload.mimeType
+        };
+      }
+
       let mimeType = file.type;
       if (!mimeType) {
         const ext = (file.name.split('.').pop() || '').toLowerCase();
@@ -744,12 +1041,16 @@
           'X-Goog-Upload-Command': 'start',
           'X-Goog-Upload-Header-Content-Length': String(file.size),
           'X-Goog-Upload-Header-Content-Type': mimeType,
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
         },
         body: JSON.stringify({ file: { display_name: file.name } })
       });
 
-      if (!startRes.ok) throw new Error('無法啟動 Gemini 影音上傳，請確認 API Key 是否正確。');
+      if (!startRes.ok) {
+        const errInfo = await startRes.json().catch(() => ({}));
+        throw new Error(errInfo.error?.message || '無法啟動 Gemini 影音上傳，請確認 API Key 是否正確。');
+      }
       const uploadUrl = startRes.headers.get('X-Goog-Upload-URL');
 
       const uploadRes = await fetch(uploadUrl, {
@@ -768,8 +1069,11 @@
 
       let retries = 0;
       while (fileObj.state === 'PROCESSING' && retries < 60) {
+        setAiProgress(true, '步驟 1/3：雲端正在處理影音音軌格式...', 45);
         await new Promise(r => setTimeout(r, 2000));
-        const checkRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/${fileObj.name}?key=${encodeURIComponent(apiKey)}`);
+        const checkRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/${fileObj.name}?key=${encodeURIComponent(apiKey)}`, {
+          headers: { 'x-goog-api-key': apiKey }
+        });
         fileObj = await checkRes.json();
         retries++;
       }
@@ -777,6 +1081,17 @@
       if (fileObj.state !== 'ACTIVE') {
         throw new Error('影音轉碼處理逾時，請改用較短的片段或純音訊檔重試。');
       }
+
+      cachedGeminiUpload = {
+        lessonId,
+        name: file.name,
+        size: file.size,
+        lastModified: file.lastModified,
+        uri: fileObj.uri,
+        mimeType: fileObj.mimeType,
+        expiresAt: Date.now() + 30 * 60 * 1000
+      };
+
       return fileObj;
     }
 
@@ -796,10 +1111,10 @@
       btn.classList.add('opacity-60');
 
       try {
+        const lesson = getCurrentLesson();
         setAiProgress(true, '步驟 1/3：正在傳送上課影音至 Gemini AI...', 30);
-        const uploadedFile = await uploadFileToGemini(currentUploadedFile, apiKey);
+        const uploadedFile = await uploadFileToGemini(currentUploadedFile, apiKey, lesson.id);
 
-        setAiProgress(true, '步驟 2/3：Gemini 4 正在聽辨老師喊停與糾正的時間軸...', 68);
         const promptText = `你是一位專業的小提琴教學助教。請仔細聆聽並分析這段小提琴上課錄影或錄音，找出老師喊停、糾正學生錯誤、或親自示範正確拉法的關鍵時間段落，自動剪輯出來。
 請嚴格以 JSON 格式回傳，不要包含 Markdown 標記，結構如下：
 {
@@ -837,16 +1152,15 @@
               temperature: 0.2
             }
           },
-          (nextModel) => {
-            setAiProgress(true, `步驟 2/3：主力模型尖峰忙碌，自動切換至 ${nextModel} 繼續分析...`, 75);
+          (statusMsg, pct) => {
+            setAiProgress(true, statusMsg, pct);
           }
         );
 
-        setAiProgress(true, '步驟 3/3：正在產生問題剪輯卡與紅字練琴表...', 92);
+        setAiProgress(true, '步驟 3/3：正在產生問題剪輯卡與紅字練琴表...', 94);
         const rawText = genData.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
         const parsed = JSON.parse(rawText);
 
-        const lesson = getCurrentLesson();
         if (Array.isArray(parsed.clips) && parsed.clips.length > 0) {
           lesson.clips = parsed.clips.map((c, idx) => ({
             id: 'ai_clip_' + Date.now() + '_' + idx,
@@ -880,7 +1194,7 @@
         saveState();
         renderAll();
         setAiProgress(false);
-        alert(`🎉 分析完成！AI 已自動為你剪輯出 ${lesson.clips.length} 個問題段落並整理好紅字筆記。`);
+        alert(`🎉 分析完成！AI 已自動為你剪輯出 ${lesson.clips.length} 個問題段落，並永久保存在本機資料庫中。`);
       } catch (err) {
         console.error(err);
         setAiProgress(false);
@@ -1030,7 +1344,7 @@
       const file = event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = e => {
+      reader.onload = async e => {
         try {
           const data = JSON.parse(e.target.result);
           if (data.type === 'single_lesson' && data.lesson) {
@@ -1039,11 +1353,13 @@
             state.currentLessonId = imported.id;
             saveState();
             renderAll();
-            alert(`已成功匯入堂課：「${imported.title}」！`);
+            await restoreLessonMedia(imported.id);
+            alert(`已成功匯入堂課：「${imported.title}」！請接著匯入對應的錄音/影片檔即可永久保存。`);
           } else if (data.type === 'full_backup' && data.state) {
             state = data.state;
             saveState();
             renderAll();
+            await restoreLessonMedia(state.currentLessonId);
             alert('已成功還原完整備份資料！');
           } else {
             alert('檔案格式不符，請確認是否為本 App 匯出的 .json 檔案。');
@@ -1075,7 +1391,7 @@
         container.innerHTML = `
           <div class="card-paper p-6 text-center space-y-1">
             <p class="text-sm font-bold text-[#1E242B]">尚無問題段落剪輯</p>
-            <p class="text-xs text-[#5C6672]">匯入上課影片或錄音並點擊「✨ AI 自動分析」，即可自動切出老師糾正的片段</p>
+            <p class="text-xs text-[#5C6672]">匯入上課影片或錄音並點擊「✨ AI 自動分析」，即可自動切出老師糾正的片段並永久保存</p>
           </div>`;
         return;
       }
