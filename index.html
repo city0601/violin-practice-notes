@@ -107,7 +107,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="serif-title text-base font-bold tracking-tight text-[#1E242B] truncate">練琴筆記</h1>
-            <span id="headerVersionBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#E6E0D6]/70 text-[#5C6672] shrink-0">v2.6</span>
+            <span id="headerVersionBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#E6E0D6]/70 text-[#5C6672] shrink-0">v2.7</span>
           </div>
           <div class="flex items-center gap-1.5">
             <select id="lessonSelect" onchange="switchLesson(this.value)" class="text-xs font-medium text-[#8B2635] bg-transparent border-none p-0 pr-4 focus:outline-none truncate max-w-[165px]"></select>
@@ -450,7 +450,7 @@
       <div class="card-paper p-4 space-y-2">
         <div class="flex items-center justify-between">
           <h3 class="text-xs font-bold text-[#1E242B]">📱 iPhone / iPad 桌面安裝與使用小提醒</h3>
-          <span id="fullVersionLabel" class="text-[11px] font-mono font-semibold text-[#8B2635] bg-[#F7ECEE] px-2 py-0.5 rounded-full">v2.6 (2026.12.08)</span>
+          <span id="fullVersionLabel" class="text-[11px] font-mono font-semibold text-[#8B2635] bg-[#F7ECEE] px-2 py-0.5 rounded-full">v2.7 (2026.12.09)</span>
         </div>
         <ul class="text-xs text-[#5C6672] space-y-1.5 list-disc pl-4">
           <li>請固定從桌面<strong>「練琴筆記」小提琴圖示</strong>開啟（勿從 LINE 內建視窗開啟），所有錄音、影片與紀錄才會永久留存。</li>
@@ -556,7 +556,7 @@
   <script>
     const STORAGE_KEY = 'violin_practice_lessons_v2';
     const API_STORAGE_KEY = 'violin_gemini_api_key';
-    const APP_VERSION = 'v2.6 (2026.12.08)';
+    const APP_VERSION = 'v2.7 (2026.12.09)';
     const GEMINI_MODELS = [
       'gemini-4-hydrogen',
       'gemini-3.8-flash',
@@ -1429,6 +1429,97 @@
       return fileObj;
     }
 
+    function safeParseGeminiJson(rawText) {
+      if (!rawText || typeof rawText !== 'string') return {};
+      let cleaned = rawText.trim();
+      // Remove optional markdown code fences
+      if (cleaned.startsWith('```')) {
+        cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+      }
+      try {
+        return JSON.parse(cleaned);
+      } catch (firstErr) {
+        // Attempt auto-repair if output was truncated mid-string or mid-array
+        let repaired = cleaned;
+        // Strip trailing backslash if cut right after escape char
+        repaired = repaired.replace(/\\+$/, '');
+        // Count unescaped double quotes to see if a string was left open
+        let inString = false;
+        let escaped = false;
+        const stack = [];
+        for (let i = 0; i < repaired.length; i++) {
+          const ch = repaired[i];
+          if (escaped) {
+            escaped = false;
+            continue;
+          }
+          if (ch === '\\') {
+            escaped = true;
+            continue;
+          }
+          if (ch === '"') {
+            inString = !inString;
+            continue;
+          }
+          if (!inString) {
+            if (ch === '{') stack.push('}');
+            else if (ch === '[') stack.push(']');
+            else if ((ch === '}' || ch === ']') && stack.length > 0 && stack[stack.length - 1] === ch) {
+              stack.pop();
+            }
+          }
+        }
+        if (inString) {
+          repaired += '"';
+        }
+        // Remove trailing comma before closing brackets/braces
+        repaired = repaired.replace(/,\s*$/, '');
+        while (stack.length > 0) {
+          repaired += stack.pop();
+        }
+        try {
+          return JSON.parse(repaired);
+        } catch (secondErr) {
+          throw new Error(`AI 回傳格式解析失敗（${firstErr.message}），請再按一次分析重試。`);
+        }
+      }
+    }
+
+    const LESSON_ANALYSIS_SCHEMA = {
+      type: 'OBJECT',
+      properties: {
+        clips: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              start: { type: 'INTEGER' },
+              end: { type: 'INTEGER' },
+              title: { type: 'STRING' },
+              warning: { type: 'STRING' },
+              category: { type: 'STRING' }
+            },
+            required: ['start', 'end', 'title', 'warning', 'category']
+          }
+        },
+        notes: {
+          type: 'OBJECT',
+          properties: {
+            intonation: { type: 'ARRAY', items: { type: 'STRING' } },
+            bowing: { type: 'ARRAY', items: { type: 'STRING' } },
+            fingering: { type: 'ARRAY', items: { type: 'STRING' } },
+            homework: { type: 'ARRAY', items: { type: 'STRING' } }
+          },
+          required: ['intonation', 'bowing', 'fingering', 'homework']
+        },
+        checklist: {
+          type: 'ARRAY',
+          items: { type: 'STRING' }
+        }
+      },
+      required: ['clips', 'notes', 'checklist']
+    };
+
     async function runAiVideoAnalysis() {
       const apiKey = localStorage.getItem(API_STORAGE_KEY);
       if (!apiKey) {
@@ -1449,28 +1540,12 @@
         setAiProgress(true, '步驟 1/3：正在傳送上課影音至 Gemini AI...', 30);
         const uploadedFile = await uploadFileToGemini(currentUploadedFile, apiKey, lesson.id);
 
-        const promptText = `你是一位專業的小提琴教學助教。請仔細聆聽並分析這段小提琴上課錄影或錄音，找出老師喊停、糾正學生錯誤、或親自示範正確拉法的關鍵時間段落，自動剪輯出來。
-請嚴格以 JSON 格式回傳，不要包含 Markdown 標記，結構如下：
-{
-  "clips": [
-    {
-      "start": 起始秒數(整數),
-      "end": 結束秒數(整數),
-      "title": "小節與問題簡稱（例如：第 14-18 小節：三把位音準偏高）",
-      "warning": "老師指出的具體錯誤與修正動作（簡潔有力，直接點出容易錯的地方）",
-      "category": "音準修正 或 弓法與音色 或 指法與節奏"
-    }
-  ],
-  "notes": {
-    "intonation": ["音準修正條列，最關鍵易錯的字詞請用 **雙星號** 包起來標紅字"],
-    "bowing": ["弓法與音色條列，關鍵易錯詞用 **雙星號** 標紅字"],
-    "fingering": ["指法與節奏條列，關鍵易錯詞用 **雙星號** 標紅字"],
-    "homework": ["回家練習重點條列，關鍵易錯詞用 **雙星號** 標紅字"]
-  },
-  "checklist": [
-    "具體可執行的每週練琴任務（易錯提醒用 **雙星號** 標紅字）"
-  ]
-}`;
+        const promptText = `你是一位專業的小提琴教學助教。請仔細聆聽並分析這段小提琴上課錄影或錄音，找出老師喊停、糾正學生錯誤、或親自示範正確拉法的最關鍵時間段落（精選最重要的 5 至 12 個段落即可，每則說明保持精簡扼要、不要重複贅述）。
+
+欄位規範：
+- clips：每個片段包含 start（起始整數秒）、end（結束整數秒）、title（小節與問題簡稱，例如：第 14-18 小節：三把位音準偏高）、warning（1～2 句具體錯誤與修正動作）、category（音準修正 / 弓法與音色 / 指法與節奏）。
+- notes：分成 intonation（音準修正）、bowing（弓法與音色）、fingering（指法與節奏）、homework（回家練習重點）四類，每類 2～4 條，最關鍵易錯詞用 **雙星號** 包起來標紅字。
+- checklist：3～6 項具體可執行的每週練琴任務（易錯提醒用 **雙星號** 標紅字）。`;
 
         const genData = await callGeminiWithFallback(
           apiKey,
@@ -1483,6 +1558,8 @@
             }],
             generationConfig: {
               responseMimeType: 'application/json',
+              responseSchema: LESSON_ANALYSIS_SCHEMA,
+              maxOutputTokens: 16384,
               temperature: 0.2
             }
           },
@@ -1493,7 +1570,7 @@
 
         setAiProgress(true, '步驟 3/3：正在產生問題剪輯卡與紅字練琴表...', 94);
         const rawText = genData.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-        const parsed = JSON.parse(rawText);
+        const parsed = safeParseGeminiJson(rawText);
 
         if (Array.isArray(parsed.clips) && parsed.clips.length > 0) {
           lesson.clips = parsed.clips.map((c, idx) => ({
@@ -1539,7 +1616,7 @@
       }
     }
 
-    // --- Post-Class AI Tutor Q&A ---
+        // --- Post-Class AI Tutor Q&A ---
     function askQuickQuestion(text) {
       document.getElementById('aiQuestionInput').value = text;
       sendLessonQuestion();
@@ -1697,7 +1774,7 @@ ${recentTurns}
           }],
           generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
         });
-        const parsed = JSON.parse(data.candidates[0].content.parts[0].text);
+        const parsed = safeParseGeminiJson(data.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
         const lesson = getCurrentLesson();
         if (parsed.notes) lesson.notes = parsed.notes;
         if (Array.isArray(parsed.checklist)) {
