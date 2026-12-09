@@ -107,7 +107,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="serif-title text-base font-bold tracking-tight text-[#1E242B] truncate">練琴筆記</h1>
-            <span id="headerVersionBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#E6E0D6]/70 text-[#5C6672] shrink-0">v2.7</span>
+            <span id="headerVersionBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#E6E0D6]/70 text-[#5C6672] shrink-0">v2.9</span>
           </div>
           <div class="flex items-center gap-1.5">
             <select id="lessonSelect" onchange="switchLesson(this.value)" class="text-xs font-medium text-[#8B2635] bg-transparent border-none p-0 pr-4 focus:outline-none truncate max-w-[165px]"></select>
@@ -450,7 +450,7 @@
       <div class="card-paper p-4 space-y-2">
         <div class="flex items-center justify-between">
           <h3 class="text-xs font-bold text-[#1E242B]">📱 iPhone / iPad 桌面安裝與使用小提醒</h3>
-          <span id="fullVersionLabel" class="text-[11px] font-mono font-semibold text-[#8B2635] bg-[#F7ECEE] px-2 py-0.5 rounded-full">v2.7 (2026.12.09)</span>
+          <span id="fullVersionLabel" class="text-[11px] font-mono font-semibold text-[#8B2635] bg-[#F7ECEE] px-2 py-0.5 rounded-full">v2.9 (2026.12.09)</span>
         </div>
         <ul class="text-xs text-[#5C6672] space-y-1.5 list-disc pl-4">
           <li>請固定從桌面<strong>「練琴筆記」小提琴圖示</strong>開啟（勿從 LINE 內建視窗開啟），所有錄音、影片與紀錄才會永久留存。</li>
@@ -556,7 +556,7 @@
   <script>
     const STORAGE_KEY = 'violin_practice_lessons_v2';
     const API_STORAGE_KEY = 'violin_gemini_api_key';
-    const APP_VERSION = 'v2.7 (2026.12.09)';
+    const APP_VERSION = 'v2.9 (2026.12.09)';
     const GEMINI_MODELS = [
       'gemini-4-hydrogen',
       'gemini-3.8-flash',
@@ -1166,6 +1166,20 @@
       }
     });
 
+    function jumpToTimestamp(sec, label = '') {
+      if (!videoEl.src) {
+        alert('請先確認上方已載入本堂課的錄音或影片，點擊時間碼即可直接跳轉到該秒數播放！');
+        return;
+      }
+      activeClip = null;
+      renderClips();
+      switchTab('clips');
+      videoEl.currentTime = Math.max(0, Number(sec) || 0);
+      videoEl.playbackRate = playbackSpeed;
+      videoEl.play().catch(err => console.warn('Playback prevented:', err));
+      document.getElementById('playerWrapper').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
     function playProblemClip(clipId) {
       const lesson = getCurrentLesson();
       const clip = lesson.clips.find(c => c.id === clipId);
@@ -1488,6 +1502,42 @@
     const LESSON_ANALYSIS_SCHEMA = {
       type: 'OBJECT',
       properties: {
+        summary: {
+          type: 'ARRAY',
+          items: { type: 'STRING' }
+        },
+        practiceFocus: {
+          type: 'ARRAY',
+          items: { type: 'STRING' }
+        },
+        details: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              heading: { type: 'STRING' },
+              teacherQuote: { type: 'STRING' },
+              body: { type: 'STRING' },
+              timestamps: {
+                type: 'ARRAY',
+                items: { type: 'INTEGER' }
+              }
+            },
+            required: ['heading', 'teacherQuote', 'body', 'timestamps']
+          }
+        },
+        transcript: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              time: { type: 'INTEGER' },
+              speaker: { type: 'STRING' },
+              text: { type: 'STRING' }
+            },
+            required: ['time', 'speaker', 'text']
+          }
+        },
         clips: {
           type: 'ARRAY',
           items: {
@@ -1496,28 +1546,19 @@
               start: { type: 'INTEGER' },
               end: { type: 'INTEGER' },
               title: { type: 'STRING' },
+              teacherQuote: { type: 'STRING' },
               warning: { type: 'STRING' },
               category: { type: 'STRING' }
             },
-            required: ['start', 'end', 'title', 'warning', 'category']
+            required: ['start', 'end', 'title', 'teacherQuote', 'warning', 'category']
           }
-        },
-        notes: {
-          type: 'OBJECT',
-          properties: {
-            intonation: { type: 'ARRAY', items: { type: 'STRING' } },
-            bowing: { type: 'ARRAY', items: { type: 'STRING' } },
-            fingering: { type: 'ARRAY', items: { type: 'STRING' } },
-            homework: { type: 'ARRAY', items: { type: 'STRING' } }
-          },
-          required: ['intonation', 'bowing', 'fingering', 'homework']
         },
         checklist: {
           type: 'ARRAY',
           items: { type: 'STRING' }
         }
       },
-      required: ['clips', 'notes', 'checklist']
+      required: ['summary', 'practiceFocus', 'details', 'transcript', 'clips', 'checklist']
     };
 
     async function runAiVideoAnalysis() {
@@ -1540,12 +1581,27 @@
         setAiProgress(true, '步驟 1/3：正在傳送上課影音至 Gemini AI...', 30);
         const uploadedFile = await uploadFileToGemini(currentUploadedFile, apiKey, lesson.id);
 
-        const promptText = `你是一位專業的小提琴教學助教。請仔細聆聽並分析這段小提琴上課錄影或錄音，找出老師喊停、糾正學生錯誤、或親自示範正確拉法的最關鍵時間段落（精選最重要的 5 至 12 個段落即可，每則說明保持精簡扼要、不要重複贅述）。
+        const promptText = `你是一位頂尖的小提琴教學紀錄專家與陪練助教。請完整聆聽整段小提琴上課錄音或錄影（包含音階練習、協奏曲或練習曲片段、老師喊停糾正、問答互動與親自示範），產出一份「讓沒在現場的人也能清楚知道老師當時到底說了什麼」的深度課後筆記與對話還原。
 
-欄位規範：
-- clips：每個片段包含 start（起始整數秒）、end（結束整數秒）、title（小節與問題簡稱，例如：第 14-18 小節：三把位音準偏高）、warning（1～2 句具體錯誤與修正動作）、category（音準修正 / 弓法與音色 / 指法與節奏）。
-- notes：分成 intonation（音準修正）、bowing（弓法與音色）、fingering（指法與節奏）、homework（回家練習重點）四類，每類 2～4 條，最關鍵易錯詞用 **雙星號** 包起來標紅字。
-- checklist：3～6 項具體可執行的每週練琴任務（易錯提醒用 **雙星號** 標紅字）。`;
+【嚴格禁止空泛套話】：
+- 絕對禁止只寫「注意音準穩定」「保持運弓流暢」「加強指尖支撐力」這類抽象建議！
+- 必須忠實還原老師在錄音中實際講出的**曲目或音階調性（如 G 大調）、小節數（如第 76、104、135 小節）、唱名與音型（如 sol-re-la-re、re-mi、升 sol、升 do）、把位與指法（如上第四把位、用 1 指不用 2 指、先按成雙音）、弓法（下弓/上弓、連弓/分弓、重音抖音、裝飾奏 Cadenza 回接呼吸）**，以及老師約定的繳交期限。
+- 最關鍵的動作要領與易錯提醒，請用 **雙星號** 包起來（系統會自動標為紅字粗體）。
+
+請依照以下六個欄位完整輸出 JSON：
+1. summary（摘要，4～5 條）：總結這堂課最核心的技術突破方向，每條必須包含具體動作或曲目細節。
+2. practiceFocus（練習重點，6～10 條）：逐條列出回家練習的具體段落與操作步驟，格式為「**具體段落或小節**：詳細練習方法」。
+3. details（詳情深度解析，6～10 個主題卡片）：針對老師反覆指導的每個核心問題，寫成深度教學卡片：
+   - heading：點出核心原則的具體標題（例如：「手指自然彎曲，讓抖音關節保持柔軟」、「先按好雙音，減少逐音追趕的動作」）。
+   - teacherQuote：直接引述老師在該段講評中最關鍵的一句原話（例如：「按弦的時候我隨時這樣要可以抽走你的手，那樣才是正確的鬆緊度」），讓使用者清楚知道老師當時怎麼說。
+   - body：用 3～5 句完整說清楚「學生原本哪裡做錯 → 為什麼會這樣 → 老師教的正確動作與解決步驟」，關鍵動作包在 **雙星號** 中。
+   - timestamps：列出老師在錄音中講解或示範這個重點的準確時間點（整數秒，可列 1～3 個時間點）。
+4. transcript（課堂重要指導逐字還原，15～30 則按時間順序排列）：還原整堂課中老師喊停糾正、示範講解、指法討論與交代作業的關鍵對話紀錄（略過純拉琴無對話的段落與無關閒聊）：
+   - time：該句說話開始的整數秒數。
+   - speaker：標明說話者身分，使用「老師」或「學生」。
+   - text：忠實還原當時講的具體內容（保留小節數、唱名、指法與老師的生動比喻，重點詞可用 **雙星號** 標紅字）。
+5. clips（問題段落自動剪輯，8～14 個片段）：找出最值得孩子反覆重聽/重看的老師示範或糾正區間，包含 start（起始整數秒）、end（結束整數秒）、title（小節與問題簡稱）、teacherQuote（該片段老師喊停時說的關鍵原話）、warning（具體錯誤與修正動作）、category（音準與把位 / 弓法與音色 / 指法與雙音 / 節奏與呼吸）。
+6. checklist（完成事項與每週練琴檢核，4～8 條）：包含老師交代的具體回家作業、指定期限任務與每日練習項目（關鍵詞用 **雙星號** 標紅字）。`;
 
         const genData = await callGeminiWithFallback(
           apiKey,
@@ -1559,8 +1615,8 @@
             generationConfig: {
               responseMimeType: 'application/json',
               responseSchema: LESSON_ANALYSIS_SCHEMA,
-              maxOutputTokens: 16384,
-              temperature: 0.2
+              maxOutputTokens: 32768,
+              temperature: 0.25
             }
           },
           (statusMsg, pct) => {
@@ -1568,7 +1624,7 @@
           }
         );
 
-        setAiProgress(true, '步驟 3/3：正在產生問題剪輯卡與紅字練琴表...', 94);
+        setAiProgress(true, '步驟 3/3：正在產生老師原話筆記、逐字還原與問題剪輯...', 94);
         const rawText = genData.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
         const parsed = safeParseGeminiJson(rawText);
 
@@ -1576,21 +1632,29 @@
           lesson.clips = parsed.clips.map((c, idx) => ({
             id: 'ai_clip_' + Date.now() + '_' + idx,
             start: Math.max(0, Number(c.start) || 0),
-            end: Math.max((Number(c.start) || 0) + 3, Number(c.end) || 10),
+            end: Math.max((Number(c.start) || 0) + 4, Number(c.end) || 12),
             title: c.title || `問題段落 #${idx + 1}`,
+            teacherQuote: c.teacherQuote || '',
             warning: c.warning || '注意老師示範的音準與弓法細節。',
             category: c.category || '老師糾正'
           }));
         }
 
-        if (parsed.notes) {
-          lesson.notes = {
-            intonation: parsed.notes.intonation || [],
-            bowing: parsed.notes.bowing || [],
-            fingering: parsed.notes.fingering || [],
-            homework: parsed.notes.homework || []
-          };
-        }
+        lesson.richNotes = {
+          summary: Array.isArray(parsed.summary) ? parsed.summary : [],
+          practiceFocus: Array.isArray(parsed.practiceFocus) ? parsed.practiceFocus : [],
+          details: Array.isArray(parsed.details) ? parsed.details.map(d => ({
+            heading: d.heading || '課堂重點解析',
+            teacherQuote: d.teacherQuote || '',
+            body: d.body || '',
+            timestamps: Array.isArray(d.timestamps) ? d.timestamps.map(t => Math.max(0, Number(t) || 0)) : []
+          })) : [],
+          transcript: Array.isArray(parsed.transcript) ? parsed.transcript.map(tr => ({
+            time: Math.max(0, Number(tr.time) || 0),
+            speaker: tr.speaker || '老師',
+            text: tr.text || ''
+          })) : []
+        };
 
         if (Array.isArray(parsed.checklist) && parsed.checklist.length > 0) {
           lesson.checklist = parsed.checklist.map((item, idx) => ({
@@ -1605,7 +1669,7 @@
         saveState();
         renderAll();
         setAiProgress(false);
-        alert(`🎉 分析完成！AI 已自動為你剪輯出 ${lesson.clips.length} 個問題段落，並永久保存在本機資料庫中。`);
+        alert(`🎉 深度分析完成！已還原 ${lesson.richNotes.transcript.length} 則老師原話對話、${lesson.richNotes.details.length} 項深度解析與 ${lesson.clips.length} 個問題剪輯。`);
       } catch (err) {
         console.error(err);
         setAiProgress(false);
@@ -1656,7 +1720,8 @@
         const lessonContext = JSON.stringify({
           lessonTitle: lesson.title,
           clips: lesson.clips,
-          notes: lesson.notes,
+          richNotes: lesson.richNotes || null,
+          notes: lesson.notes || null,
           checklist: lesson.checklist.map(c => c.text)
         });
 
@@ -1956,6 +2021,12 @@ ${recentTurns}
               <button onclick="deleteClip('${clip.id}')" class="text-xs text-[#9CA3AF] hover:text-[#D32F2F] px-1">✕</button>
             </div>
 
+            ${clip.teacherQuote ? `
+              <div class="px-2.5 py-2 rounded-xl bg-[#FAF8F5] border-l-3 border-[#8B2635] text-xs text-[#374151] italic leading-relaxed">
+                <span class="not-italic font-bold text-[#8B2635]">💬 老師原話：</span>「${formatRedBold(clip.teacherQuote)}」
+              </div>
+            ` : ''}
+
             <div class="p-2.5 rounded-xl bg-[#FFF5F5] border border-[#FAD2D2] text-xs leading-relaxed">
               <span class="red-alert-text">⚠️ 易錯提醒：</span>
               <span class="red-alert-text">${clip.warning}</span>
@@ -1980,8 +2051,127 @@ ${recentTurns}
       }).join('');
     }
 
+    let notesSubView = 'overview'; // 'overview' | 'transcript'
+
+    function switchNotesSubView(view) {
+      notesSubView = view;
+      renderNotes();
+    }
+
     function renderNotes() {
       const lesson = getCurrentLesson();
+      const container = document.getElementById('notesContainer');
+
+      // Rich Tonic-Notes-style structure (v2.8 / v2.9+)
+      if (lesson.richNotes && (
+        (lesson.richNotes.summary && lesson.richNotes.summary.length > 0) ||
+        (lesson.richNotes.practiceFocus && lesson.richNotes.practiceFocus.length > 0) ||
+        (lesson.richNotes.details && lesson.richNotes.details.length > 0) ||
+        (lesson.richNotes.transcript && lesson.richNotes.transcript.length > 0)
+      )) {
+        const { summary = [], practiceFocus = [], details = [], transcript = [] } = lesson.richNotes;
+        let outHtml = '';
+
+        // Sub-navigation toggle bar: 重點總覽 vs 老師原話逐字稿
+        if (transcript.length > 0) {
+          outHtml += `
+            <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#EFECE6]">
+              <button onclick="switchNotesSubView('overview')" class="py-1.5 px-3 rounded-lg text-xs font-bold transition-all ${notesSubView === 'overview' ? 'bg-white text-[#8B2635] shadow-2xs' : 'text-[#5C6672]'}">
+                📋 重點與詳情解析
+              </button>
+              <button onclick="switchNotesSubView('transcript')" class="py-1.5 px-3 rounded-lg text-xs font-bold transition-all ${notesSubView === 'transcript' ? 'bg-white text-[#8B2635] shadow-2xs' : 'text-[#5C6672]'}">
+                🗣️ 老師原話逐字還原 (${transcript.length})
+              </button>
+            </div>`;
+        }
+
+        if (notesSubView === 'transcript' && transcript.length > 0) {
+          outHtml += `
+            <div class="space-y-2 pt-1">
+              <p class="text-[11px] text-[#5C6672] px-1">依時間軸還原課堂指導對話，點擊藍色時間碼可直接跳轉重聽老師原音：</p>
+              ${transcript.map(tr => {
+                const isTeacher = !String(tr.speaker || '').includes('學生');
+                return `
+                  <div class="p-3 rounded-xl border ${isTeacher ? 'bg-white border-[#E6E0D6]' : 'bg-[#FAF8F5] border-[#EBE5DC]'} space-y-1">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[11px] font-bold ${isTeacher ? 'text-[#8B2635]' : 'text-[#4B5563]'}">
+                        ${isTeacher ? '👩‍🏫 老師' : '👧 學生'}
+                      </span>
+                      <button onclick="jumpToTimestamp(${tr.time})" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-[#EBF3FE] text-[#1D4ED8] border border-[#BFDBFE] active:scale-95">
+                        <span>▶ ${formatTime(tr.time)}</span>
+                      </button>
+                    </div>
+                    <p class="text-xs text-[#1E242B] leading-relaxed">${formatRedBold(tr.text)}</p>
+                  </div>
+                `;
+              }).join('')}
+            </div>`;
+          container.innerHTML = outHtml;
+          return;
+        }
+
+        if (summary.length > 0) {
+          outHtml += `
+            <div class="p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E6E0D6] space-y-2">
+              <h3 class="serif-title text-sm font-bold text-[#8B2635] flex items-center gap-1.5">
+                <span>📌</span>
+                <span>摘要</span>
+              </h3>
+              <ul class="space-y-1.5 text-xs text-[#1E242B] list-disc pl-4 leading-relaxed">
+                ${summary.map(item => `<li>${formatRedBold(item)}</li>`).join('')}
+              </ul>
+            </div>`;
+        }
+
+        if (practiceFocus.length > 0) {
+          outHtml += `
+            <div class="p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E6E0D6] space-y-2">
+              <h3 class="serif-title text-sm font-bold text-[#8B2635] flex items-center gap-1.5">
+                <span>🎯</span>
+                <span>練習重點</span>
+              </h3>
+              <ul class="space-y-2 text-xs text-[#1E242B] list-disc pl-4 leading-relaxed">
+                ${practiceFocus.map(item => `<li>${formatRedBold(item)}</li>`).join('')}
+              </ul>
+            </div>`;
+        }
+
+        if (details.length > 0) {
+          outHtml += `
+            <div class="space-y-2.5 pt-1">
+              <h3 class="serif-title text-sm font-bold text-[#1E242B] px-0.5 flex items-center gap-1.5">
+                <span>📖</span>
+                <span>詳情深度解析（附老師原話與時間碼）</span>
+              </h3>
+              ${details.map(d => {
+                const badges = (d.timestamps || []).map(sec => `
+                  <button onclick="jumpToTimestamp(${sec})" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-[#EBF3FE] text-[#1D4ED8] border border-[#BFDBFE] active:scale-95 transition-transform ml-1 align-baseline">
+                    <span>▶ ${formatTime(sec)}</span>
+                  </button>
+                `).join('');
+                return `
+                  <div class="p-3.5 rounded-xl bg-white border border-[#E6E0D6] space-y-2 shadow-2xs">
+                    <h4 class="text-xs font-bold text-[#1E242B] leading-snug">${formatRedBold(d.heading)}</h4>
+                    ${d.teacherQuote ? `
+                      <div class="px-2.5 py-1.5 rounded-lg bg-[#FAF8F5] border-l-3 border-[#8B2635] text-[11px] text-[#374151] leading-relaxed">
+                        <span class="font-bold text-[#8B2635]">💬 老師當時說：</span>「${formatRedBold(d.teacherQuote)}」
+                      </div>
+                    ` : ''}
+                    <p class="text-xs text-[#2C353F] leading-relaxed">
+                      ${formatRedBold(d.body)}
+                      ${badges}
+                    </p>
+                  </div>
+                `;
+              }).join('')}
+            </div>`;
+        }
+
+        container.innerHTML = outHtml;
+        return;
+      }
+
+      // Fallback for legacy 4-category notes (demo lesson or pasted text)
       const sections = [
         { key: 'intonation', icon: '🎯', title: '音準修正' },
         { key: 'bowing', icon: '🎻', title: '弓法與音色' },
@@ -1989,7 +2179,6 @@ ${recentTurns}
         { key: 'homework', icon: '🏠', title: '回家練習重點' }
       ];
 
-      const container = document.getElementById('notesContainer');
       container.innerHTML = sections.map(sec => {
         const items = (lesson.notes && lesson.notes[sec.key]) || [];
         return `
