@@ -107,7 +107,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="serif-title text-base font-bold tracking-tight text-[#1E242B] truncate">練琴筆記</h1>
-            <span id="headerVersionBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#E6E0D6]/70 text-[#5C6672] shrink-0">v2.9</span>
+            <span id="headerVersionBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#E6E0D6]/70 text-[#5C6672] shrink-0">v3.0</span>
           </div>
           <div class="flex items-center gap-1.5">
             <select id="lessonSelect" onchange="switchLesson(this.value)" class="text-xs font-medium text-[#8B2635] bg-transparent border-none p-0 pr-4 focus:outline-none truncate max-w-[165px]"></select>
@@ -450,7 +450,7 @@
       <div class="card-paper p-4 space-y-2">
         <div class="flex items-center justify-between">
           <h3 class="text-xs font-bold text-[#1E242B]">📱 iPhone / iPad 桌面安裝與使用小提醒</h3>
-          <span id="fullVersionLabel" class="text-[11px] font-mono font-semibold text-[#8B2635] bg-[#F7ECEE] px-2 py-0.5 rounded-full">v2.9 (2026.12.09)</span>
+          <span id="fullVersionLabel" class="text-[11px] font-mono font-semibold text-[#8B2635] bg-[#F7ECEE] px-2 py-0.5 rounded-full">v3.0 (2026.12.09)</span>
         </div>
         <ul class="text-xs text-[#5C6672] space-y-1.5 list-disc pl-4">
           <li>請固定從桌面<strong>「練琴筆記」小提琴圖示</strong>開啟（勿從 LINE 內建視窗開啟），所有錄音、影片與紀錄才會永久留存。</li>
@@ -556,7 +556,7 @@
   <script>
     const STORAGE_KEY = 'violin_practice_lessons_v2';
     const API_STORAGE_KEY = 'violin_gemini_api_key';
-    const APP_VERSION = 'v2.9 (2026.12.09)';
+    const APP_VERSION = 'v3.0 (2026.12.09)';
     const GEMINI_MODELS = [
       'gemini-4-hydrogen',
       'gemini-3.8-flash',
@@ -1518,12 +1518,13 @@
               heading: { type: 'STRING' },
               teacherQuote: { type: 'STRING' },
               body: { type: 'STRING' },
+              masterAdvice: { type: 'STRING' },
               timestamps: {
                 type: 'ARRAY',
                 items: { type: 'INTEGER' }
               }
             },
-            required: ['heading', 'teacherQuote', 'body', 'timestamps']
+            required: ['heading', 'teacherQuote', 'body', 'masterAdvice', 'timestamps']
           }
         },
         transcript: {
@@ -1548,9 +1549,10 @@
               title: { type: 'STRING' },
               teacherQuote: { type: 'STRING' },
               warning: { type: 'STRING' },
+              masterFix: { type: 'STRING' },
               category: { type: 'STRING' }
             },
-            required: ['start', 'end', 'title', 'teacherQuote', 'warning', 'category']
+            required: ['start', 'end', 'title', 'teacherQuote', 'warning', 'masterFix', 'category']
           }
         },
         checklist: {
@@ -1581,26 +1583,27 @@
         setAiProgress(true, '步驟 1/3：正在傳送上課影音至 Gemini AI...', 30);
         const uploadedFile = await uploadFileToGemini(currentUploadedFile, apiKey, lesson.id);
 
-        const promptText = `你是一位頂尖的小提琴教學紀錄專家與陪練助教。請完整聆聽整段小提琴上課錄音或錄影（包含音階練習、協奏曲或練習曲片段、老師喊停糾正、問答互動與親自示範），產出一份「讓沒在現場的人也能清楚知道老師當時到底說了什麼」的深度課後筆記與對話還原。
+        const promptText = `你兼具兩種專業身分：
+1. **忠實課堂紀錄官**：完整聆聽整段小提琴上課錄音或錄影，精準還原課堂老師指出的每一個曲目調性、小節數、唱名音型、指法把位、弓法與原話。
+2. **世界級小提琴大師陪練導師**（融合 Ivan Galamian 與 Ray Chen 的科學化練琴法）：針對老師在課堂上指出的每一個問題，親自開出「具體可執行的回家修正處方」，告訴學生回家到底該用什麼步驟、節奏變奏、空弦對照或慢練法把動作改對！
 
 【嚴格禁止空泛套話】：
-- 絕對禁止只寫「注意音準穩定」「保持運弓流暢」「加強指尖支撐力」這類抽象建議！
-- 必須忠實還原老師在錄音中實際講出的**曲目或音階調性（如 G 大調）、小節數（如第 76、104、135 小節）、唱名與音型（如 sol-re-la-re、re-mi、升 sol、升 do）、把位與指法（如上第四把位、用 1 指不用 2 指、先按成雙音）、弓法（下弓/上弓、連弓/分弓、重音抖音、裝飾奏 Cadenza 回接呼吸）**，以及老師約定的繳交期限。
+- 絕對禁止只寫「多練習」「注意音準穩定」「保持運弓流暢」這類沒有操作步驟的空話！
+- 必須忠實還原老師實際講出的曲目/調性、小節數、唱名（如 sol-re-la-re、re-mi、升 sol、升 do）、把位指法（如上第四把位、1 指取代 2 指、先按雙音）、弓法（連弓/分弓、重音抖音、裝飾奏回接呼吸）與繳交期限。
 - 最關鍵的動作要領與易錯提醒，請用 **雙星號** 包起來（系統會自動標為紅字粗體）。
 
 請依照以下六個欄位完整輸出 JSON：
-1. summary（摘要，4～5 條）：總結這堂課最核心的技術突破方向，每條必須包含具體動作或曲目細節。
+1. summary（摘要，4～5 條）：總結這堂課最核心的技術突破方向，每條必須包含具體曲目或動作細節。
 2. practiceFocus（練習重點，6～10 條）：逐條列出回家練習的具體段落與操作步驟，格式為「**具體段落或小節**：詳細練習方法」。
-3. details（詳情深度解析，6～10 個主題卡片）：針對老師反覆指導的每個核心問題，寫成深度教學卡片：
+3. details（詳情深度解析＋大師修正處方，6～10 個主題卡片）：針對老師反覆指導的每個核心問題，寫成深度教學卡片：
    - heading：點出核心原則的具體標題（例如：「手指自然彎曲，讓抖音關節保持柔軟」、「先按好雙音，減少逐音追趕的動作」）。
-   - teacherQuote：直接引述老師在該段講評中最關鍵的一句原話（例如：「按弦的時候我隨時這樣要可以抽走你的手，那樣才是正確的鬆緊度」），讓使用者清楚知道老師當時怎麼說。
-   - body：用 3～5 句完整說清楚「學生原本哪裡做錯 → 為什麼會這樣 → 老師教的正確動作與解決步驟」，關鍵動作包在 **雙星號** 中。
+   - teacherQuote：直接引述老師在該段講評中最關鍵的一句原話（例如：「按弦的時候我隨時這樣要可以抽走你的手，那樣才是正確的鬆緊度」）。
+   - body：用 2～4 句說清楚「課堂上學生哪裡做錯 → 為什麼會發生這個問題 → 老師現場的要求」。
+   - masterAdvice：**小提琴大師修正處方（核心重點！）**——以小提琴大師的口吻，給出回家練琴「1、2、3 具體修正步驟」（包含分解動作、如何對照空弦或節拍器檢核、身體肌肉放鬆的體感提示，以及達到什麼標準才算過關），關鍵動作包在 **雙星號** 中。
    - timestamps：列出老師在錄音中講解或示範這個重點的準確時間點（整數秒，可列 1～3 個時間點）。
-4. transcript（課堂重要指導逐字還原，15～30 則按時間順序排列）：還原整堂課中老師喊停糾正、示範講解、指法討論與交代作業的關鍵對話紀錄（略過純拉琴無對話的段落與無關閒聊）：
-   - time：該句說話開始的整數秒數。
-   - speaker：標明說話者身分，使用「老師」或「學生」。
-   - text：忠實還原當時講的具體內容（保留小節數、唱名、指法與老師的生動比喻，重點詞可用 **雙星號** 標紅字）。
-5. clips（問題段落自動剪輯，8～14 個片段）：找出最值得孩子反覆重聽/重看的老師示範或糾正區間，包含 start（起始整數秒）、end（結束整數秒）、title（小節與問題簡稱）、teacherQuote（該片段老師喊停時說的關鍵原話）、warning（具體錯誤與修正動作）、category（音準與把位 / 弓法與音色 / 指法與雙音 / 節奏與呼吸）。
+4. transcript（課堂重要指導逐字還原，15～30 則按時間順序排列）：還原整堂課中老師喊停糾正、示範講解、指法討論與交代作業的關鍵對話紀錄（略過純拉琴無對話的段落與無關閒聊），包含 time（整數秒）、speaker（「老師」或「學生」）、text（忠實還原對話內容，重點詞可用 **雙星號** 標紅字）。
+5. clips（問題段落自動剪輯，8～14 個片段）：找出最值得孩子反覆重聽/重看的老師示範或糾正區間：
+   - start（起始整數秒）、end（結束整數秒）、title（小節與問題簡稱）、teacherQuote（該片段老師喊停時說的關鍵原話）、warning（老師指出的具體錯誤）、masterFix（大師修正練法：1～2 句具體告訴學生重聽這段時該如何拆解修正，關鍵詞用 **雙星號** 標紅字）、category（音準與把位 / 弓法與音色 / 指法與雙音 / 節奏與呼吸）。
 6. checklist（完成事項與每週練琴檢核，4～8 條）：包含老師交代的具體回家作業、指定期限任務與每日練習項目（關鍵詞用 **雙星號** 標紅字）。`;
 
         const genData = await callGeminiWithFallback(
@@ -1624,7 +1627,7 @@
           }
         );
 
-        setAiProgress(true, '步驟 3/3：正在產生老師原話筆記、逐字還原與問題剪輯...', 94);
+        setAiProgress(true, '步驟 3/3：正在產生大師修正處方、老師原話與問題剪輯...', 94);
         const rawText = genData.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
         const parsed = safeParseGeminiJson(rawText);
 
@@ -1636,6 +1639,7 @@
             title: c.title || `問題段落 #${idx + 1}`,
             teacherQuote: c.teacherQuote || '',
             warning: c.warning || '注意老師示範的音準與弓法細節。',
+            masterFix: c.masterFix || '',
             category: c.category || '老師糾正'
           }));
         }
@@ -1647,6 +1651,7 @@
             heading: d.heading || '課堂重點解析',
             teacherQuote: d.teacherQuote || '',
             body: d.body || '',
+            masterAdvice: d.masterAdvice || '',
             timestamps: Array.isArray(d.timestamps) ? d.timestamps.map(t => Math.max(0, Number(t) || 0)) : []
           })) : [],
           transcript: Array.isArray(parsed.transcript) ? parsed.transcript.map(tr => ({
@@ -1669,7 +1674,7 @@
         saveState();
         renderAll();
         setAiProgress(false);
-        alert(`🎉 深度分析完成！已還原 ${lesson.richNotes.transcript.length} 則老師原話對話、${lesson.richNotes.details.length} 項深度解析與 ${lesson.clips.length} 個問題剪輯。`);
+        alert(`🎉 大師級深度分析完成！已產生 ${lesson.richNotes.details.length} 項大師修正處方、${lesson.richNotes.transcript.length} 則原話還原與 ${lesson.clips.length} 個問題剪輯。`);
       } catch (err) {
         console.error(err);
         setAiProgress(false);
@@ -1731,12 +1736,13 @@
           .map(m => `${m.role === 'user' ? '家長/學生提問' : '小提琴 AI 助教回答'}：${m.text}`)
           .join('\n');
 
-        const systemPrompt = `你是一位親切、專業的小提琴陪練 AI 助教，正在協助台灣的家長與學童回家複習小提琴課堂內容。
-請根據以下這堂課的「問題剪輯時間軸、老師課堂重點筆記、回家練習清單」（若有附上課堂音檔/影片也請一併參考），回答使用者的提問。
+        const systemPrompt = `你是一位溫暖且具備世界級演奏與教學經驗的「小提琴大師陪練導師」（兼具 Ivan Galamian 與 Ray Chen 的科學化練琴思維），正在協助台灣的家長與學童回家複習小提琴課堂內容。
+請根據以下這堂課的「問題剪輯時間軸、老師原話與深度筆記、回家練習清單」（若有附上課堂音檔/影片也請一併參考），回答使用者的提問。
 回答原則：
-1. 直接針對本堂課的實際曲目、小節數與老師指出的問題回答，具體可執行。
-2. 最關鍵的動作要領或容易出錯的提醒，請用 **雙星號** 包起來（系統會自動顯示為紅字粗體）。
-3. 語氣溫暖鼓勵，條理清晰，篇幅精簡扼要（約 120～250 字內）。
+1. 先精準對應本堂課老師指出的實際曲目、小節數與動作盲點。
+2. 像小提琴大師手把手示範一樣，開出具體可執行的「修正練習步驟」（例如：如何分段拆解、附點節奏變奏、空弦對照共鳴、慢練速度與過關標準），不要給籠統建議。
+3. 最關鍵的動作要領或易錯提醒，請用 **雙星號** 包起來（系統會自動顯示為紅字粗體）。
+4. 語氣溫暖鼓勵、清晰有條理（約 150～300 字內）。
 
 【本堂課整理資料】：
 ${lessonContext}
@@ -2028,9 +2034,16 @@ ${recentTurns}
             ` : ''}
 
             <div class="p-2.5 rounded-xl bg-[#FFF5F5] border border-[#FAD2D2] text-xs leading-relaxed">
-              <span class="red-alert-text">⚠️ 易錯提醒：</span>
+              <span class="red-alert-text">⚠️ 老師指出問題：</span>
               <span class="red-alert-text">${clip.warning}</span>
             </div>
+
+            ${clip.masterFix ? `
+              <div class="p-2.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-xs text-[#78350F] leading-relaxed">
+                <span class="font-bold text-[#92400E]">🎻 大師修正練法：</span>
+                <span>${formatRedBold(clip.masterFix)}</span>
+              </div>
+            ` : ''}
 
             <div class="flex items-center justify-between gap-2 pt-0.5">
               <button onclick="playProblemClip('${clip.id}')" class="btn-burgundy px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5">
@@ -2150,17 +2163,24 @@ ${recentTurns}
                   </button>
                 `).join('');
                 return `
-                  <div class="p-3.5 rounded-xl bg-white border border-[#E6E0D6] space-y-2 shadow-2xs">
-                    <h4 class="text-xs font-bold text-[#1E242B] leading-snug">${formatRedBold(d.heading)}</h4>
+                  <div class="p-3.5 rounded-xl bg-white border border-[#E6E0D6] space-y-2.5 shadow-2xs">
+                    <div class="flex items-start justify-between gap-2">
+                      <h4 class="text-xs font-bold text-[#1E242B] leading-snug">${formatRedBold(d.heading)}</h4>
+                      <div class="shrink-0">${badges}</div>
+                    </div>
                     ${d.teacherQuote ? `
                       <div class="px-2.5 py-1.5 rounded-lg bg-[#FAF8F5] border-l-3 border-[#8B2635] text-[11px] text-[#374151] leading-relaxed">
                         <span class="font-bold text-[#8B2635]">💬 老師當時說：</span>「${formatRedBold(d.teacherQuote)}」
                       </div>
                     ` : ''}
-                    <p class="text-xs text-[#2C353F] leading-relaxed">
-                      ${formatRedBold(d.body)}
-                      ${badges}
-                    </p>
+                    <div class="text-xs text-[#2C353F] leading-relaxed">
+                      <span class="font-bold text-[#8B2635]">🔍 問題診斷：</span>${formatRedBold(d.body)}
+                    </div>
+                    ${d.masterAdvice ? `
+                      <div class="p-2.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-xs text-[#78350F] leading-relaxed">
+                        <span class="font-bold text-[#92400E]">🎻 小提琴大師修正處方：</span>${formatRedBold(d.masterAdvice)}
+                      </div>
+                    ` : ''}
                   </div>
                 `;
               }).join('')}
